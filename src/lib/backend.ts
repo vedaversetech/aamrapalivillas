@@ -44,6 +44,8 @@ export interface Backend {
   findUserByIdentifier(identifier: string): Promise<User | null>;
   saveUser(user: User): Promise<User>;
   updateProfile(id: string, patch: Pick<User, "email" | "mobiles">): Promise<User>;
+  /** Admin only: sets a password on behalf of an owner (also ends their sessions). */
+  setUserPassword(id: string, password: string): Promise<boolean>;
   /** Parking: how many extra four-wheelers this villa keeps (0 = only the free one). */
   updateVilla(villa: string, patch: { ownerName?: string; extraVehicles?: number; vehicles?: string[] }): Promise<{
     villa: string;

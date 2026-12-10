@@ -141,3 +141,35 @@ export function paymentReceiptEmail(opts: {
     ),
   };
 }
+
+/**
+ * Goes to the society office whenever an owner edits their own contact details,
+ * so a wrong or hijacked address is noticed the same day.
+ */
+export function contactChangedEmail(opts: {
+  ownerName: string;
+  villa: string;
+  actor: string;
+  emailChanged: boolean;
+  before: { email: string; mobiles: string[] };
+  after: { email: string; mobiles: string[] };
+}) {
+  const rows = [
+    opts.emailChanged
+      ? `<tr><td style="padding:6px 0;color:#64766c">Email</td><td style="text-align:right"><s>${opts.before.email}</s> → <strong>${opts.after.email}</strong></td></tr>`
+      : "",
+    `<tr><td style="padding:6px 0;color:#64766c">Mobiles</td><td style="text-align:right">${
+      opts.after.mobiles.length ? opts.after.mobiles.join(", ") : "none"
+    }</td></tr>`,
+    `<tr><td style="padding:6px 0;color:#64766c">Changed by</td><td style="text-align:right">${opts.actor}</td></tr>`,
+  ].join("");
+  return {
+    subject: `Villa ${opts.villa} · contact details updated`,
+    html: shell(
+      "Contact details updated",
+      `<p>An owner changed the contact details used to sign in to the portal.</p>
+       <table style="width:100%;font-size:13px;margin:14px 0;border-collapse:collapse">${rows}</table>
+       <p style="color:#64766c;font-size:12px">No action is needed if this was expected. If not, review the account in Society office → Team &amp; access.</p>`,
+    ),
+  };
+}

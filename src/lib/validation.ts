@@ -73,6 +73,7 @@ export const settingsSchema = z.object({
   dueWindowFrom: z.number().int().min(1).max(28),
   dueWindowTo: z.number().int().min(1).max(28),
   supportEmail: emailSchema,
+  welcomeMessage: z.string().trim().max(1200, "Keep the greeting under 1200 characters").optional(),
   reminderEmails: z.boolean(),
   referencePrefix: z
     .string()

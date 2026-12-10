@@ -64,7 +64,8 @@ import {
   markGatewayVerified,
   saveGatewayConfig,
 } from "@/lib/server/gateway";
-import { passwordResetEmail, sendMail } from "@/lib/email";
+import { contactChangedEmail, passwordResetEmail, sendMail } from "@/lib/email";
+import { SOCIETY } from "@/lib/config";
 import type { Drive, Payment, Role, SocietySettings, User } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -268,14 +269,66 @@ const ACTIONS: Record<string, (payload: Payload, ctx: RpcContext) => Promise<unk
   "users.updateProfile": async ({ id, patch }) => {
     const actor = await requireUser();
     if (actor.role === "owner" && actor.id !== id) throw new RpcError(403, "Not allowed.", "forbidden");
-    const email = String(patch?.email ?? "").toLowerCase();
+    if (actor.id !== id) requireRole(actor, "coordinator");
+
+    const target = await getUserById(String(id));
+    if (!target) throw new RpcError(404, "Account not found.", "not_found");
+
+    const email = String(patch?.email ?? "").toLowerCase().trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      throw new RpcError(400, "Enter a valid email address.", "invalid_email");
+    }
     if (await emailTaken(email, String(id))) {
       throw new RpcError(400, "This email is already linked to another villa account.", "email_taken");
     }
-    const updated = await updateProfileRecord(String(id), { email, mobiles: patch?.mobiles ?? [] });
-    await audit(actor, "profile.updated", actor.villa);
+    const mobiles = Array.isArray(patch?.mobiles) ? (patch.mobiles as string[]).slice(0, 5) : target.mobiles;
+
+    const updated = await updateProfileRecord(String(id), { email, mobiles });
+    const emailChanged = email !== target.email.toLowerCase();
+    const mobilesChanged = JSON.stringify(mobiles) !== JSON.stringify(target.mobiles);
+
+    if (emailChanged || mobilesChanged) {
+      await audit(
+        actor,
+        emailChanged ? "profile.email_changed" : "profile.updated",
+        `Villa ${target.villa}`,
+        emailChanged ? `${target.email} → ${email}` : `${mobiles.length} mobile number(s)`,
+      );
+
+      // The office always hears about a new sign-in address — that is the only
+      // way back into the account, so a typo or a takeover is caught at once.
+      if (emailChanged) {
+        const settings = await getSettings();
+        const mail = contactChangedEmail({
+          ownerName: target.ownerName,
+          villa: target.villa,
+          actor: actor.id === target.id ? `${target.ownerName} (self)` : actor.ownerName,
+          emailChanged,
+          before: { email: target.email, mobiles: target.mobiles },
+          after: { email, mobiles },
+        });
+        await sendMail({ to: settings.supportEmail || SOCIETY.supportEmail, ...mail });
+      }
+    }
+
     await bumpRevision();
     return updated;
+  },
+
+  "users.setPassword": async ({ id, password }) => {
+    const actor = await requireUser();
+    requireRole(actor, "admin");
+    const target = await getUserById(String(id));
+    if (!target) throw new RpcError(404, "Account not found.", "not_found");
+    const value = String(password ?? "");
+    if (value.length < 8 || !/[a-zA-Z]/.test(value) || !/\d/.test(value)) {
+      throw new RpcError(400, "Use at least 8 characters with a letter and a number.", "weak_password");
+    }
+    await setPassword(target.id, await hashPassword(value));
+    await audit(actor, "user.password_set", `Villa ${target.villa}`);
+    await run("DELETE FROM sessions WHERE user_id = ?", [target.id]);
+    await bumpRevision();
+    return true;
   },
 
   // ---------------------------------------------------------------- villas

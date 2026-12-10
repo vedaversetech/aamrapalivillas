@@ -204,6 +204,11 @@ export interface SocietySettings {
   dueWindowTo: number;
   reminderEmails: boolean;
   supportEmail: string;
+  /**
+   * Greeting sent to an owner together with their login details. Placeholders:
+   * {owner} {villa} {email} {password} {url} {society}. May be left empty.
+   */
+  welcomeMessage: string;
   /** Leading letter of the payment reference — "T" for Triplex villas. */
   referencePrefix: string;
   /** Monthly charge for every four-wheeler parked beyond the first one. */

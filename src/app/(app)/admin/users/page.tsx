@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { KeyRound, Search, ShieldCheck, UserCog } from "lucide-react";
+import { KeyRound, MessageCircle, Search, ShieldCheck, UserCog } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useData } from "@/components/providers/data-provider";
+import { ShareLogin } from "@/components/app/share-login";
 import { Avatar, Badge, Button, Card, EmptyState, Input, Skeleton } from "@/components/ui/primitives";
 import { Dialog, DialogContent, DialogHeader, NativeSelect, Switch } from "@/components/ui/overlays";
 import { ROLE_LABELS, STAFF_ROLES } from "@/lib/config";
@@ -27,6 +28,7 @@ export default function AdminUsersPage() {
   const [role, setRole] = useState<Role>("owner");
   const [active, setActive] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [sharing, setSharing] = useState<User | null>(null);
 
   const isAdmin = me?.role === "admin";
 
@@ -157,15 +159,24 @@ export default function AdminUsersPage() {
                       {open ? ` · ${open} open report${open > 1 ? "s" : ""}` : ""}
                     </p>
                   </div>
-                  <Button size="sm" variant="secondary" onClick={() => openEditor(record)}>
-                    <KeyRound className="size-3.5" /> Access
-                  </Button>
+                  <div className="flex shrink-0 flex-col gap-1.5">
+                    <Button size="sm" variant="secondary" onClick={() => openEditor(record)}>
+                      <KeyRound className="size-3.5" /> Access
+                    </Button>
+                    {isAdmin && (
+                      <Button size="sm" variant="ghost" onClick={() => setSharing(record)}>
+                        <MessageCircle className="size-3.5" /> Login
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </Card>
             );
           })}
         </div>
       )}
+
+      <ShareLogin user={sharing} open={!!sharing} onOpenChange={(open) => !open && setSharing(null)} />
 
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent>

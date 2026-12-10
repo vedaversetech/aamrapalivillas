@@ -252,6 +252,10 @@ export const firebaseBackend: Backend = {
     return user;
   },
 
+  async setUserPassword() {
+    throw new AppError("unsupported", "Resetting someone else's password needs the live server.");
+  },
+
   async updateVilla(villa, patch) {
     const db = ctx().db;
     const snapshot = await getDocs(query(collection(db, "users"), where("villa", "==", villa)));

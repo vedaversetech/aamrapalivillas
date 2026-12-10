@@ -6,7 +6,7 @@ import { BellRing, Building2, CalendarRange, DatabaseZap, KeyRound, Lock, Save, 
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useData } from "@/components/providers/data-provider";
-import { Badge, Button, Card, CardHeader, Divider, Field, Input, Skeleton } from "@/components/ui/primitives";
+import { Badge, Button, Card, CardHeader, Divider, Field, Input, Skeleton, Textarea } from "@/components/ui/primitives";
 import { Dialog, DialogContent, DialogHeader, Switch } from "@/components/ui/overlays";
 import { DEMO_MODE, LEDGER_START_YEAR } from "@/lib/config";
 import { currentRate, rateForMonth } from "@/lib/billing";
@@ -153,6 +153,21 @@ export default function AdminSettingsPage() {
                   setRateFrom(e.target.value);
                 }}
                 className="font-mono"
+              />
+            </Field>
+            <Field
+              label="Welcome message"
+              className="sm:col-span-2"
+              hint="Sent with the login details. Placeholders: {owner} {villa} {email} {password} {url} {society}"
+            >
+              <Textarea
+                value={form.welcomeMessage ?? ""}
+                disabled={!isAdmin}
+                onChange={(e) => {
+                  setDirty(true);
+                  setForm({ ...form, welcomeMessage: e.target.value });
+                }}
+                className="min-h-32 font-mono text-[12px]"
               />
             </Field>
             <Field label="Support email" error={errors.supportEmail}>

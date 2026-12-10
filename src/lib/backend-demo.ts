@@ -391,6 +391,10 @@ export const demoBackend: Backend = {
     return user;
   },
 
+  async setUserPassword() {
+    throw new AppError("unsupported", "Resetting someone else's password needs the live server.");
+  },
+
   async updateVilla(villa, patch) {
     await delay(220);
     const db = await getDb();
