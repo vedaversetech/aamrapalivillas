@@ -11,6 +11,20 @@ const MAX_BYTES = 4 * 1024 * 1024;
 
 /** Stores payment proofs on disk next to the app (Hostinger/VPS friendly). */
 export async function POST(request: Request) {
+  // Serverless hosts (Vercel) give the app a read-only filesystem. Say so
+  // plainly instead of failing with a filesystem error mid-upload.
+  if (process.env.VERCEL || process.env.UPLOADS_DISABLED === "true") {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "upload_unavailable",
+        error:
+          "This deployment cannot store images. Record the entry without a screenshot, or host the app where the disk is writable.",
+      },
+      { status: 501 },
+    );
+  }
+
   const token = await sessionToken();
   const session = token ? await activeSession(token) : null;
   if (!session) return NextResponse.json({ ok: false, error: "Please sign in." }, { status: 401 });

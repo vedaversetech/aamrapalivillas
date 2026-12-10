@@ -7,7 +7,7 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { useData } from "@/components/providers/data-provider";
 import { Button, Field, Input, Textarea } from "@/components/ui/primitives";
 import { NativeSelect, Sheet } from "@/components/ui/overlays";
-import { PAYMENT_MODES } from "@/lib/config";
+import { PAYMENT_MODES, UPLOADS_DISABLED } from "@/lib/config";
 import { inr, todayISO, villaSlug } from "@/lib/format";
 import { compressImage, fileToDataUrl } from "@/lib/image";
 import type { Drive } from "@/lib/types";
@@ -41,11 +41,13 @@ export function ContributionSheet({ drive, open, onOpenChange }: { drive: Drive 
     if (!user || !backend) return;
     if (value < 1) return toast.error("Enter the amount you paid.");
     if (tid.replace(/[^a-zA-Z0-9]/g, "").length < 7) return toast.error("Enter a valid transaction ID.");
-    if (!proof) return toast.error("Attach the payment screenshot.");
+    if (!proof && !UPLOADS_DISABLED) return toast.error("Attach the payment screenshot.");
     setLoading(true);
     try {
       const normalized = tid.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
-      const uploaded = await backend.uploadProof(proof.file, `proofs/${villaSlug(user.villa)}/drive-${normalized}-${Date.now()}.jpg`);
+      const uploaded = proof
+        ? await backend.uploadProof(proof.file, `proofs/${villaSlug(user.villa)}/drive-${normalized}-${Date.now()}.jpg`)
+        : null;
       await addPayment({
         villa: user.villa,
         ownerName: user.ownerName,
@@ -58,8 +60,8 @@ export function ContributionSheet({ drive, open, onOpenChange }: { drive: Drive 
         mode,
         tid: normalized,
         note: note || undefined,
-        proofUrl: uploaded.url,
-        proofPath: uploaded.path,
+        proofUrl: uploaded?.url,
+        proofPath: uploaded?.path,
       });
       toast.success(`Contribution for ${drive.title} recorded.`);
       onOpenChange(false);
@@ -129,6 +131,12 @@ export function ContributionSheet({ drive, open, onOpenChange }: { drive: Drive 
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} className="min-h-16" maxLength={200} />
         </Field>
 
+        {UPLOADS_DISABLED ? (
+          <p className="rounded-xl bg-[var(--surface-2)] px-3 py-2.5 text-[11.5px] leading-relaxed text-[var(--muted)]">
+            Screenshot storage is not available on this host — the office verifies the transaction ID from your bank
+            statement instead.
+          </p>
+        ) : (
         <Field label="Payment proof">
           {proof ? (
             <div className="flex items-center gap-3 rounded-xl border border-[var(--border)] p-2">
@@ -149,6 +157,7 @@ export function ContributionSheet({ drive, open, onOpenChange }: { drive: Drive 
           )}
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
         </Field>
+        )}
 
         <Button full loading={loading} onClick={submit}>
           <ImagePlus className="size-4" /> Record contribution

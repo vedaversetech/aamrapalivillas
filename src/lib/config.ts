@@ -106,6 +106,13 @@ export const DATA_MODE: DataMode =
   requestedMode === "mysql" || requestedMode === "firebase" ? (requestedMode as DataMode) : "demo";
 
 export const DEMO_MODE = DATA_MODE === "demo";
+
+/**
+ * True on hosts without a writable disk (Vercel). The UI then skips the
+ * screenshot step instead of offering an upload that cannot work.
+ */
+export const UPLOADS_DISABLED =
+  process.env.NEXT_PUBLIC_UPLOADS_DISABLED === "true" || Boolean(process.env.NEXT_PUBLIC_VERCEL_ENV);
 export const MYSQL_MODE = DATA_MODE === "mysql";
 
 export const DEMO_LOGIN = {

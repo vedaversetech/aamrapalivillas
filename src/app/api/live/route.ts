@@ -24,7 +24,10 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const since = Number(url.searchParams.get("since") ?? 0) || 0;
   const started = Date.now();
-  const deadline = started + 20_000;
+  // Vercel's Hobby plan kills a request after 10s, so the window is tunable:
+  // set LIVE_WAIT_MS=8000 there, leave it at 20s on a normal server.
+  const wait = Number(process.env.LIVE_WAIT_MS ?? 20_000);
+  const deadline = started + Math.min(25_000, Math.max(1_000, Number.isFinite(wait) ? wait : 20_000));
 
   let revision = await currentRevision();
   while (revision <= since && Date.now() < deadline) {

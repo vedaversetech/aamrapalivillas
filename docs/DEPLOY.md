@@ -146,22 +146,92 @@ Razorpay keys are **not** needed here — the admin pastes them in **Society off
    ```
 5. When Razorpay verifies the website, swap the two keys for `rzp_live_…` in the same screen — no redeploy.
 
-## 7. If you insist on Vercel
+## 7. Running on Vercel instead
 
-Works only when **all** of these are true:
+Vercel is the easiest place to *host the app* — no server to administer, HTTPS and previews for free. The catch is
+the database: Vercel functions cannot reach a `localhost` MySQL, and each invocation is short-lived.
 
-1. **Database is reachable from the internet.** Hostinger shared MySQL listens on `localhost`; either enable a
-   remote-connection allow-list with `%` (many plans do not) or move the DB to a provider that accepts public
-   connections (PlanetScale, Aiven, Railway). Then set `MYSQL_SSL=true` and the remote host in the env vars.
-2. **Accept degraded live updates.** `/api/live` waits 20 s; Vercel Hobby times out at 10 s so the loop restarts
-   constantly (works, but noisy and counts as invocations). Pro is fine.
-3. **Uploads are disabled** — `public/uploads` is read-only. Screenshot uploads (issue reports, legacy proof
-   attachments) would need object storage; ask before going this route.
+### 7.1 Decide where MySQL lives (pick one)
 
-Set the same environment variables in **Project → Settings → Environment Variables**, add
-`NEXT_PUBLIC_DATA_MODE=mysql`, and deploy. `vercel.json` already contains the reminder cron entry.
+| Option | Effort | Notes |
+| --- | --- | --- |
+| **A. Hostinger MySQL over the internet** | lowest, if allowed | hPanel → Databases → *Remote MySQL* → allow `%` (or Vercel's ranges). Then `MYSQL_HOST` = the server's public host/IP, `MYSQL_SSL=true`. Only do this with a dedicated DB user and a long password — the database becomes reachable from the internet. |
+| **B. Managed MySQL elsewhere** | 20 minutes | TiDB Cloud Serverless (free tier, MySQL-compatible), Aiven, Railway… Then nothing is exposed at Hostinger. `MYSQL_SSL=true` usually required. |
+| **C. Keep Hostinger hosting for the app** | see §2–§5 | no public DB at all — the more conservative option |
 
----
+There is **no data migration work** for option A or B: `npm run db:init && npm run db:seed` recreates all 51 villas,
+51 logins and the 1,294 historic payments from `src/data/seed-payments.json`.
+
+### 7.2 Import the project
+
+Vercel → **Add New → Project → Import Git Repository** → `vedaversetech/aamrapalivillas` → Framework preset
+**Next.js** (auto-detected), root directory **`.`**, build `npm run build`, no start command.
+
+### 7.3 Environment variables (Production **and** Preview)
+
+```ini
+NEXT_PUBLIC_DATA_MODE=mysql
+NEXT_PUBLIC_APP_URL=https://aamrapalivillas.org.in
+
+MYSQL_HOST=<public MySQL host>
+MYSQL_PORT=3306
+MYSQL_DATABASE=…
+MYSQL_USER=…
+MYSQL_PASSWORD=…
+MYSQL_SSL=true
+
+APP_SECRET=<openssl rand -hex 32>
+CRON_SECRET=<openssl rand -hex 32>
+
+# Vercel kills a request after 10s on Hobby — shorten the live-update poll.
+LIVE_WAIT_MS=8000
+# No writable disk on Vercel: hide screenshot uploads in the UI.
+NEXT_PUBLIC_UPLOADS_DISABLED=true
+
+RESEND_API_KEY=…
+EMAIL_FROM="Aamrapali Resi-Com <maintenance@aamrapalivillas.org.in>"
+GEO_LOOKUP=on
+```
+
+`NEXT_PUBLIC_*` are baked in at build time — set them **before** the first deploy, or redeploy after changing them.
+
+### 7.4 Create the data (run from your Mac, once)
+
+Vercel cannot run the seed scripts, so point them at the public database from your laptop:
+
+```bash
+cd amrapali-portal
+MYSQL_HOST=<public host> MYSQL_PORT=3306 MYSQL_SSL=true \
+MYSQL_DATABASE=… MYSQL_USER=… MYSQL_PASSWORD='…' \
+npm run db:init
+
+MYSQL_HOST=<public host> MYSQL_PORT=3306 MYSQL_SSL=true \
+MYSQL_DATABASE=… MYSQL_USER=… MYSQL_PASSWORD='…' \
+SEED_PASSWORD='…' SEED_ADMIN_EMAIL=aamrapalivilla@gmail.com npm run db:seed
+```
+
+### 7.5 Domain
+
+1. Vercel → Project → **Domains → Add** `aamrapalivillas.org.in` and `www.aamrapalivillas.org.in`.
+2. Vercel shows the records it wants. In hPanel → **DNS Zone Editor**, replace the existing `A` records for the apex
+   and the `CNAME` for `www` with Vercel's values (keep any email/TXT records).
+3. Delete or stop the old "Coming soon" website for that domain in hPanel → **Websites**, so it cannot answer instead
+   of Vercel. DNS changes propagate in minutes (the old CDN may serve the placeholder for a short while).
+
+### 7.6 Reminders on Vercel
+
+`vercel.json` already schedules `/api/cron/reminders` daily at 04:00 UTC (09:30 IST). Because `CRON_SECRET` is set,
+Vercel sends it as `Authorization: Bearer …` automatically — no extra configuration.
+
+### 7.7 What differs from a VPS/Hostinger deploy
+
+* **Screenshot uploads are off** (`NEXT_PUBLIC_UPLOADS_DISABLED=true`): the drive-contribution sheet hides the file
+  picker and records the entry with just the transaction ID; issue reports still work because their snapshot is stored
+  in MySQL, not on disk.
+* **Live updates are slower on Hobby**: the poll window is 8s instead of 20s, so cross-device refresh can take up to
+  ~8 s instead of <1 s. Pro’s 60s limit lets you put `LIVE_WAIT_MS=20000` back.
+* **Every page render opens a fresh DB connection pool.** Keep the MySQL plan’s `max_connections` in mind if the
+  society grows; `MYSQL_POOL_SIZE` (default 6) is per function instance.
 
 ## 8. Post-deploy checklist
 
