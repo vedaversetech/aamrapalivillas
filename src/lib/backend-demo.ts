@@ -585,6 +585,30 @@ export const demoBackend: Backend = {
     return report;
   },
 
+  async getGateway() {
+    return {
+      provider: "razorpay" as const,
+      configured: false,
+      enabled: false,
+      testMode: false,
+      source: "none" as const,
+      keyIdMasked: "",
+      webhookConfigured: false,
+    };
+  },
+
+  async saveGateway() {
+    throw new AppError("unsupported", "Gateway settings are managed on the live server.");
+  },
+
+  async testGateway() {
+    throw new AppError("unsupported", "Gateway settings are managed on the live server.");
+  },
+
+  async clearGateway() {
+    throw new AppError("unsupported", "Gateway settings are managed on the live server.");
+  },
+
   async listSessions() {
     // Demo mode keeps everything in this browser, so the only session that
     // exists is the one on this device.

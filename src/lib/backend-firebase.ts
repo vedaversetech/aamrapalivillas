@@ -399,6 +399,30 @@ export const firebaseBackend: Backend = {
     return { ...(next.data() as unknown as IssueReport), id: next.id };
   },
 
+  async getGateway() {
+    return {
+      provider: "razorpay" as const,
+      configured: false,
+      enabled: false,
+      testMode: false,
+      source: "none" as const,
+      keyIdMasked: "",
+      webhookConfigured: false,
+    };
+  },
+
+  async saveGateway() {
+    throw new AppError("unsupported", "Gateway settings are managed on the live server.");
+  },
+
+  async testGateway() {
+    throw new AppError("unsupported", "Gateway settings are managed on the live server.");
+  },
+
+  async clearGateway() {
+    throw new AppError("unsupported", "Gateway settings are managed on the live server.");
+  },
+
   async listSessions() {
     return localSessionOverview();
   },

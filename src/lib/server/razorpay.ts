@@ -1,17 +1,17 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { gatewayCredentials } from "./gateway";
 
-export function razorpayConfigured() {
-  return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
-}
+/**
+ * Thin Razorpay REST client. Credentials come from `gateway.ts`, which reads the
+ * encrypted database row first and falls back to environment variables.
+ */
 
-export function razorpayKeyId() {
-  return process.env.RAZORPAY_KEY_ID ?? "";
-}
+/** Rejects as soon as Razorpay answers, so a slow bank never hangs the page. */
+const TIMEOUT_MS = 15_000;
 
-function authHeader() {
-  const credentials = `${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`;
-  return `Basic ${Buffer.from(credentials).toString("base64")}`;
+function authHeader(keyId: string, keySecret: string) {
+  return `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`;
 }
 
 export interface RazorpayOrder {
@@ -28,9 +28,10 @@ export async function createRazorpayOrder(input: {
   receipt: string;
   notes: Record<string, string>;
 }): Promise<RazorpayOrder> {
+  const { keyId, keySecret } = await gatewayCredentials();
   const response = await fetch("https://api.razorpay.com/v1/orders", {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: authHeader() },
+    headers: { "content-type": "application/json", authorization: authHeader(keyId, keySecret) },
     body: JSON.stringify({
       amount: Math.round(input.amount),
       currency: "INR",
@@ -39,6 +40,7 @@ export async function createRazorpayOrder(input: {
       payment_capture: 1,
     }),
     cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 
   if (!response.ok) {
@@ -55,25 +57,28 @@ function safeEqual(a: string, b: string) {
 }
 
 /** Signature returned by Razorpay Checkout: HMAC_SHA256(order_id|payment_id, key_secret). */
-export function verifyCheckoutSignature(input: { orderId: string; paymentId: string; signature: string }) {
-  const secret = process.env.RAZORPAY_KEY_SECRET ?? "";
-  if (!secret) return false;
-  const expected = createHmac("sha256", secret).update(`${input.orderId}|${input.paymentId}`).digest("hex");
+export function verifyCheckoutSignature(
+  input: { orderId: string; paymentId: string; signature: string },
+  keySecret: string,
+) {
+  if (!keySecret) return false;
+  const expected = createHmac("sha256", keySecret).update(`${input.orderId}|${input.paymentId}`).digest("hex");
   return safeEqual(expected, input.signature);
 }
 
 /** Webhook signature: HMAC_SHA256(raw_body, webhook_secret). */
-export function verifyWebhookSignature(rawBody: string, signature: string | null) {
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET ?? "";
-  if (!secret || !signature) return false;
-  const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
+export function verifyWebhookSignature(rawBody: string, signature: string | null, webhookSecret: string) {
+  if (!webhookSecret || !signature) return false;
+  const expected = createHmac("sha256", webhookSecret).update(rawBody).digest("hex");
   return safeEqual(expected, signature);
 }
 
 export async function fetchRazorpayPayment(paymentId: string) {
+  const { keyId, keySecret } = await gatewayCredentials();
   const response = await fetch(`https://api.razorpay.com/v1/payments/${paymentId}`, {
-    headers: { authorization: authHeader() },
+    headers: { authorization: authHeader(keyId, keySecret) },
     cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!response.ok) return null;
   return (await response.json()) as {
@@ -83,5 +88,28 @@ export async function fetchRazorpayPayment(paymentId: string) {
     status: string;
     method?: string;
     notes?: Record<string, string>;
+  };
+}
+
+/**
+ * Read-only credential check used by the admin panel's "Test connection".
+ * Calling GET /v1/payments creates nothing, so it is safe to press any time.
+ */
+export async function checkRazorpayCredentials(input: { keyId: string; keySecret: string }) {
+  const response = await fetch("https://api.razorpay.com/v1/payments?count=1", {
+    headers: { authorization: authHeader(input.keyId, input.keySecret) },
+    cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (response.ok) return { ok: true as const };
+  if (response.status === 401) {
+    return {
+      ok: false as const,
+      error: "Razorpay rejected these keys. Copy the Key ID and Key Secret again from Dashboard → Account & Settings → API Keys.",
+    };
+  }
+  return {
+    ok: false as const,
+    error: `Razorpay answered with ${response.status}. Check that the account is active and try again.`,
   };
 }

@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { activeSession, sessionToken } from "@/lib/server/auth";
 import { mysqlConfigured } from "@/lib/server/db";
 import { checkPaymentPeriods, getUserById, getSettings, periodClash } from "@/lib/server/store";
-import { createRazorpayOrder, razorpayConfigured, razorpayKeyId } from "@/lib/server/razorpay";
+import { createRazorpayOrder } from "@/lib/server/razorpay";
+import { gatewayCredentials } from "@/lib/server/gateway";
 import { billForPeriods } from "@/lib/billing";
 import { paymentCode } from "@/lib/format";
 import type { Period } from "@/lib/types";
@@ -19,7 +20,8 @@ export async function POST(request: Request) {
   if (!mysqlConfigured()) {
     return NextResponse.json({ ok: false, error: "Database not configured." }, { status: 503 });
   }
-  if (!razorpayConfigured()) {
+  const credentials = await gatewayCredentials();
+  if (!credentials.keyId || !credentials.keySecret || !credentials.enabled) {
     return NextResponse.json(
       { ok: false, code: "not_configured", error: "Online payments are not enabled yet." },
       { status: 503 },
@@ -85,7 +87,7 @@ export async function POST(request: Request) {
         orderId: order.id,
         amount: order.amount,
         currency: order.currency,
-        keyId: razorpayKeyId(),
+        keyId: credentials.keyId,
         reference,
         bill,
         villa: user.villa,

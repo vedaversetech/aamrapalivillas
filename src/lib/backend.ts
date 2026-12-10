@@ -2,6 +2,7 @@ import type {
   ActiveSessionAdmin,
   AuditEntry,
   Drive,
+  GatewayStatus,
   IssueReport,
   Payment,
   Role,
@@ -71,6 +72,17 @@ export interface Backend {
     context: IssueReport["context"];
   }): Promise<IssueReport>;
   replyToReport(id: string, reply: IssueReport["replies"][number], status?: IssueReport["status"]): Promise<IssueReport>;
+
+  /** Razorpay connection, as the office sees it (masked, no secrets). */
+  getGateway(): Promise<GatewayStatus>;
+  saveGateway(patch: {
+    keyId?: string;
+    keySecret?: string;
+    webhookSecret?: string;
+    enabled?: boolean;
+  }): Promise<GatewayStatus>;
+  testGateway(): Promise<GatewayStatus>;
+  clearGateway(): Promise<GatewayStatus>;
 
   /** Every device signed in to this account, plus its recent sign-in trail. */
   listSessions(): Promise<SessionOverview>;

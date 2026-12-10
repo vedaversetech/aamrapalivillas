@@ -66,10 +66,17 @@ npm run db:schema  # regenerate database/schema.sql from the code
 
 ## 3. Online payments (Razorpay)
 
-1. Razorpay dashboard → **Account & Settings → API Keys** → generate.
-2. Put `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `.env.local` (and in Hostinger).
-3. Dashboard → **Settings → Webhooks** → add
-   `https://aamrapalivillas.org.in/api/webhooks/razorpay`, event **`payment.captured`**, and paste the signing secret as `RAZORPAY_WEBHOOK_SECRET`.
+The office sets this up **inside the portal** — no redeploy:
+
+1. Razorpay dashboard → **Account & Settings → API Keys** → generate a **Key ID** + **Key Secret**.
+2. Sign in as an admin → **Society office → Payment gateway** (`/admin/gateway`) → paste both → **Save & activate**.
+   The keys are stored encrypted (AES-256-GCM, `APP_SECRET`) in the `gateway_config` table and verified with Razorpay
+   before payments switch on.
+3. Razorpay dashboard → **Settings → Webhooks** → `https://aamrapalivillas.org.in/api/webhooks/razorpay`, event
+   **`payment.captured`** → set a secret, then paste the same secret in the gateway screen.
+
+`RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` still work as a fallback for preview
+deployments, but the admin screen wins whenever it holds a key.
 
 The pay screen (`/pay`) is **gateway-first**: pick the months, check the receipt summary, press **Pay ₹X securely**.
 There is no amount box, no transaction-ID box and no screenshot upload for the payer — Razorpay confirms the money,

@@ -3,6 +3,7 @@ import { activeSession, sessionToken } from "@/lib/server/auth";
 import { bumpRevision, mysqlConfigured } from "@/lib/server/db";
 import { getUserById, getSettings, insertPayment, logAuditRecord, periodClash, tidExists } from "@/lib/server/store";
 import { fetchRazorpayPayment, verifyCheckoutSignature } from "@/lib/server/razorpay";
+import { gatewayCredentials } from "@/lib/server/gateway";
 import { paymentCode } from "@/lib/format";
 import { paymentReceiptEmail, sendMail } from "@/lib/email";
 import type { Period } from "@/lib/types";
@@ -39,7 +40,8 @@ export async function POST(request: Request) {
   if (!orderId || !paymentId || !signature || !periods.length) {
     return NextResponse.json({ ok: false, error: "Missing payment details." }, { status: 400 });
   }
-  if (!verifyCheckoutSignature({ orderId, paymentId, signature })) {
+  const credentials = await gatewayCredentials();
+  if (!verifyCheckoutSignature({ orderId, paymentId, signature }, credentials.keySecret)) {
     return NextResponse.json(
       { ok: false, error: "This payment could not be verified. If money was debited, contact the office with your payment ID." },
       { status: 400 },

@@ -5,6 +5,7 @@ import type {
   ActiveSessionAdmin,
   AuditEntry,
   Drive,
+  GatewayStatus,
   IssueReport,
   Payment,
   SessionOverview,
@@ -157,6 +158,22 @@ export const mysqlBackend: Backend = {
 
   replyToReport(id, reply, status) {
     return call<IssueReport>("reports.reply", { id, reply, status });
+  },
+
+  getGateway() {
+    return call<GatewayStatus>("gateway.get");
+  },
+
+  saveGateway(patch) {
+    return call<GatewayStatus>("gateway.save", patch);
+  },
+
+  testGateway() {
+    return call<GatewayStatus>("gateway.test");
+  },
+
+  clearGateway() {
+    return call<GatewayStatus>("gateway.clear");
   },
 
   listSessions() {

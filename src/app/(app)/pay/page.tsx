@@ -471,8 +471,8 @@ function PayFlow() {
                   <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--warn)]">
                     {isStaff ? (
                       <>
-                        Add <span className="font-mono">RAZORPAY_KEY_ID</span> and{" "}
-                        <span className="font-mono">RAZORPAY_KEY_SECRET</span> to the server, then reload this page.
+                        Connect the society&apos;s Razorpay account in the office panel and this button appears for
+                        every owner.
                       </>
                     ) : (
                       <>
@@ -482,8 +482,8 @@ function PayFlow() {
                     )}
                   </p>
                   {isStaff ? (
-                    <Link href="/admin/settings" className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--warn)] underline">
-                      Open settings <ChevronRight className="size-3" />
+                    <Link href="/admin/gateway" className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--warn)] underline">
+                      Connect Razorpay <ChevronRight className="size-3" />
                     </Link>
                   ) : (
                     <p className="mt-2 text-[11.5px] text-[var(--warn)]">

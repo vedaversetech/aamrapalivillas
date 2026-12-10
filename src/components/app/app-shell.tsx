@@ -15,6 +15,7 @@ import {
   Menu,
   MonitorSmartphone,
   PartyPopper,
+  PlugZap,
   ReceiptText,
   Settings,
   ShieldCheck,
@@ -49,6 +50,7 @@ const staffNav = [
   { href: "/admin/sessions", label: "Active sessions", icon: MonitorSmartphone },
   { href: "/admin/drives", label: "Drives", icon: Sparkles },
   { href: "/admin/reports", label: "Issue inbox", icon: Flag },
+  { href: "/admin/gateway", label: "Payment gateway", icon: PlugZap },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 

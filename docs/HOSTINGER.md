@@ -51,9 +51,13 @@ MYSQL_DATABASE=u123456_aamrapali
 MYSQL_USER=u123456_society
 MYSQL_PASSWORD=…
 
+# Optional: these can also be typed in Society office → Payment gateway (recommended)
 RAZORPAY_KEY_ID=rzp_live_…
 RAZORPAY_KEY_SECRET=…
 RAZORPAY_WEBHOOK_SECRET=…
+
+# Encrypts the gateway secrets stored in MySQL — set once in production
+APP_SECRET=some-long-random-string
 
 RESEND_API_KEY=re_…
 EMAIL_FROM="Aamrapali Resi-Com <maintenance@aamrapalivillas.org.in>"
@@ -182,3 +186,32 @@ Private and loopback addresses are never looked up, coordinates are rounded to ~
 Sessions live in the `sessions` table and sign-in history in `login_events`; both are created automatically the first
 time the app talks to the database. JSON API clients are told apart from browsers by reading `X-Forwarded-For` —
 make sure your host forwards it (Hostinger, Vercel and Cloudflare all do).
+
+---
+
+## Payment gateway (Razorpay) from the admin panel
+
+You no longer need to redeploy to change keys. Sign in as an admin and open **Society office → Payment gateway**
+(`/admin/gateway`):
+
+1. Paste the **Key ID** and **Key Secret** from Razorpay → *Account & Settings → API Keys*.
+2. Optionally paste the **webhook secret** (Razorpay → *Settings → Webhooks → Add new webhook*, URL
+   `https://aamrapalivillas.org.in/api/webhooks/razorpay`, event `payment.captured`).
+3. Press **Save & activate**. The portal calls Razorpay with the keys before switching payments on, so a typo can
+   never break the pay screen.
+
+What is stored: `gateway_config` holds the key id in clear (it is public — it is sent to the browser to open the
+checkout) and the two secrets encrypted with AES-256-GCM using `APP_SECRET`. The secrets are never returned to any
+browser; the panel only ever shows a masked preview such as `rzp_test•••••••••••G5ag`.
+
+Other actions in the same screen:
+
+| Action | What happens |
+| --- | --- |
+| **Test connection** | `GET /v1/payments?count=1` — proves the keys work without creating anything |
+| Toggle **Accept online payments** off | Pay screen falls back to the "not live yet" notice; records are untouched |
+| **Disconnect Razorpay** | Deletes the stored keys (audit-logged). Ledger history stays |
+| `razorpay` in `/api/health` | `true` only when keys exist **and** the switch is on |
+
+Start with `rzp_test_…` keys (the checkout shows a *Test mode* badge on the receipt card) and a ₹1 payment; live keys
+unlock on Razorpay once your website (`aamrapalivillas.org.in`) passes their verification.

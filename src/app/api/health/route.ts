@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { currentRevision, mysqlConfigured } from "@/lib/server/db";
-import { razorpayConfigured } from "@/lib/server/razorpay";
+import { gatewayStatus } from "@/lib/server/gateway";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export async function GET() {
       ok: healthy,
       mode,
       mysqlConfigured: mysqlConfigured(),
-      razorpay: razorpayConfigured(),
+      razorpay: (await gatewayStatus().catch(() => ({ enabled: false }))).enabled,
       database,
       time: new Date().toISOString(),
     },

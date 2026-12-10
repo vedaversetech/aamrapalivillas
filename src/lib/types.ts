@@ -163,6 +163,21 @@ export interface ActiveSessionAdmin extends ActiveSession {
   role: Role;
 }
 
+/** What the admin panel is allowed to know about the Razorpay connection. */
+export interface GatewayStatus {
+  provider: "razorpay";
+  configured: boolean;
+  enabled: boolean;
+  testMode: boolean;
+  source: "database" | "environment" | "none";
+  keyIdMasked: string;
+  webhookConfigured: boolean;
+  verifiedAt?: string;
+  verifiedBy?: string;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
 export interface AuditEntry {
   id: string;
   at: string;

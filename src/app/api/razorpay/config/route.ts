@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
-import { razorpayConfigured, razorpayKeyId } from "@/lib/server/razorpay";
+import { gatewayCredentials } from "@/lib/server/gateway";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Tells the browser whether to show the Razorpay button. Never exposes secrets. */
+/** Tells the browser whether the checkout should be shown. Never exposes secrets. */
 export async function GET() {
-  const enabled = razorpayConfigured();
+  const credentials = await gatewayCredentials();
+  const enabled = Boolean(credentials.keyId && credentials.keySecret && credentials.enabled);
   return NextResponse.json(
     {
       enabled,
       provider: "razorpay",
       // Test keys start with rzp_test_ — the UI labels the checkout accordingly.
-      testMode: enabled && razorpayKeyId().startsWith("rzp_test_"),
+      testMode: enabled && credentials.testMode,
     },
     { headers: { "cache-control": "no-store" } },
   );

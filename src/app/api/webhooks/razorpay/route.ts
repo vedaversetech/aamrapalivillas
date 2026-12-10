@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { bumpRevision, mysqlConfigured } from "@/lib/server/db";
 import { findPaymentByGatewayId, insertPayment, listUsers, logAuditRecord } from "@/lib/server/store";
 import { verifyWebhookSignature } from "@/lib/server/razorpay";
+import { gatewayCredentials } from "@/lib/server/gateway";
 import type { Period } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
  * Razorpay dashboard → Settings → Webhooks:
  *   URL:    https://aamrapalivillas.org.in/api/webhooks/razorpay
  *   Events: payment.captured
- *   Secret: RAZORPAY_WEBHOOK_SECRET
+ *   Secret: the webhook secret set in Admin → Payment gateway
  */
 export async function POST(request: Request) {
   if (!mysqlConfigured()) {
@@ -22,7 +23,8 @@ export async function POST(request: Request) {
   }
   const raw = await request.text();
   const signature = request.headers.get("x-razorpay-signature");
-  if (!verifyWebhookSignature(raw, signature)) {
+  const { webhookSecret } = await gatewayCredentials();
+  if (!verifyWebhookSignature(raw, signature, webhookSecret)) {
     return NextResponse.json({ ok: false, error: "Invalid signature." }, { status: 401 });
   }
 

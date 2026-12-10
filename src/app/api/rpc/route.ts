@@ -56,6 +56,14 @@ import {
   updateVillaRecord,
   yearsWithPayments,
 } from "@/lib/server/store";
+import { checkRazorpayCredentials } from "@/lib/server/razorpay";
+import {
+  clearGatewayConfig,
+  gatewayCredentials,
+  gatewayStatus,
+  markGatewayVerified,
+  saveGatewayConfig,
+} from "@/lib/server/gateway";
 import { passwordResetEmail, sendMail } from "@/lib/email";
 import type { Drive, Payment, Role, SocietySettings, User } from "@/lib/types";
 
@@ -501,6 +509,78 @@ const ACTIONS: Record<string, (payload: Payload, ctx: RpcContext) => Promise<unk
   "live.revision": async () => {
     await requireUser();
     return currentRevision();
+  },
+
+  // --------------------------------------------------------------- gateway
+  "gateway.get": async () => {
+    const user = await requireUser();
+    requireRole(user, "admin");
+    return gatewayStatus();
+  },
+
+  "gateway.save": async ({ keyId, keySecret, webhookSecret, enabled }) => {
+    const actor = await requireUser();
+    requireRole(actor, "admin");
+
+    const id = String(keyId ?? "").trim();
+    const secret = String(keySecret ?? "").trim();
+    const hook = String(webhookSecret ?? "").trim();
+
+    if (id && !/^rzp_(test|live)_[A-Za-z0-9]{6,}$/.test(id)) {
+      throw new RpcError(400, "That Key ID does not look right — it starts with rzp_test_ or rzp_live_.", "invalid_key");
+    }
+    if (secret && secret.length < 10) {
+      throw new RpcError(400, "The Key Secret looks too short. Copy the whole value from Razorpay.", "invalid_secret");
+    }
+    if (hook && hook.length < 6) {
+      throw new RpcError(400, "The webhook secret looks too short. Copy the secret you set in Razorpay.", "invalid_webhook");
+    }
+    // Blank inputs keep whatever is already stored, so flipping the switch does
+    // not require typing the secret again.
+    const stored = await gatewayCredentials();
+    const nextKeyId = id || stored.keyId;
+    const nextSecret = secret || stored.keySecret;
+    if (!nextKeyId || !nextSecret) {
+      throw new RpcError(400, "Enter the Key ID and Key Secret to switch payments on.", "missing_keys");
+    }
+
+    // Keys must work before the switch is allowed on — Razorpay decides, not us.
+    if (enabled) {
+      const probe = await checkRazorpayCredentials({ keyId: nextKeyId, keySecret: nextSecret });
+      if (!probe.ok) throw new RpcError(400, probe.error, "keys_rejected");
+    }
+
+    const saved = await saveGatewayConfig(
+      { keyId: id || undefined, keySecret: secret || undefined, webhookSecret: hook || undefined, enabled: Boolean(enabled) },
+      actor.ownerName,
+    );
+    await audit(actor, "gateway.updated", "razorpay", saved.enabled ? (saved.testMode ? "test mode" : "live mode") : "disabled");
+    await bumpRevision();
+    return saved;
+  },
+
+  "gateway.test": async () => {
+    const actor = await requireUser();
+    requireRole(actor, "admin");
+    const credentials = await gatewayCredentials();
+    if (!credentials.keyId || !credentials.keySecret) {
+      throw new RpcError(400, "Add the Razorpay keys first.", "not_configured");
+    }
+    const probe = await checkRazorpayCredentials(credentials);
+    if (!probe.ok) throw new RpcError(400, probe.error, "keys_rejected");
+    await markGatewayVerified(actor.ownerName);
+    await audit(actor, "gateway.verified", "razorpay", credentials.testMode ? "test mode" : "live mode");
+    await bumpRevision();
+    return gatewayStatus();
+  },
+
+  "gateway.clear": async () => {
+    const actor = await requireUser();
+    requireRole(actor, "admin");
+    const status = await clearGatewayConfig(actor.ownerName);
+    await audit(actor, "gateway.removed", "razorpay");
+    await bumpRevision();
+    return status;
   },
 
   // -------------------------------------------------------------- sessions

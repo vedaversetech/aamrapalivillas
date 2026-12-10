@@ -81,6 +81,18 @@ CREATE TABLE IF NOT EXISTS password_resets (
      used TINYINT(1) NOT NULL DEFAULT 0,
      KEY idx_resets_user (user_id)
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS gateway_config (
+     id TINYINT NOT NULL PRIMARY KEY,
+     provider VARCHAR(24) NOT NULL DEFAULT 'razorpay',
+     key_id VARCHAR(64) NOT NULL DEFAULT '',
+     key_secret TEXT NULL,
+     webhook_secret TEXT NULL,
+     enabled TINYINT(1) NOT NULL DEFAULT 0,
+     verified_at DATETIME NULL,
+     verified_by VARCHAR(120) NOT NULL DEFAULT '',
+     updated_by VARCHAR(120) NOT NULL DEFAULT '',
+     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS payments (
      id CHAR(36) NOT NULL PRIMARY KEY,
      villa VARCHAR(8) NOT NULL,
