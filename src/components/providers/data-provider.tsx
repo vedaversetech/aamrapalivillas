@@ -17,7 +17,7 @@ interface DataContextValue {
   drives: Drive[];
   users: User[];
   /** Database-backed villa list — the office edits these names. */
-  villas: { number: string; name: string; extraVehicles: number }[];
+  villas: { number: string; name: string; extraVehicles: number; billingFrom: string | null }[];
   reports: IssueReport[];
   settings: SocietySettings;
   audit: AuditEntry[];
@@ -43,6 +43,8 @@ interface DataContextValue {
     email: string;
     password: string;
     role?: User["role"];
+    extraVehicles?: number;
+    billingFrom?: string;
   }) => Promise<User>;
   updateVilla: (
     villa: string,
@@ -59,7 +61,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [drives, setDrives] = useState<Drive[]>([]);
   const [users, setUsers] = useState<User[]>([]);
-  const [villas, setVillas] = useState<{ number: string; name: string; extraVehicles: number }[]>([]);
+  const [villas, setVillas] = useState<
+    { number: string; name: string; extraVehicles: number; billingFrom: string | null }[]
+  >([]);
   const [reports, setReports] = useState<IssueReport[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [settings, setSettings] = useState<SocietySettings>(DEFAULT_SETTINGS);
@@ -106,6 +110,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             number: villa.villa,
             name: villa.ownerName,
             extraVehicles: villa.extraVehicles,
+            billingFrom: villa.billingFrom,
           })),
         );
       } else {
@@ -352,14 +357,30 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const createLogin = useCallback(
-    async (input: { villa: string; ownerName: string; email: string; password: string; role?: User["role"] }) => {
+    async (input: {
+      villa: string;
+      ownerName: string;
+      email: string;
+      password: string;
+      role?: User["role"];
+      extraVehicles?: number;
+      billingFrom?: string;
+    }) => {
       if (!backend) throw new Error("The database is not ready yet.");
       const created = await backend.createVillaLogin(input);
       setUsers((prev) => [...prev, created]);
       setVillas((prev) =>
         prev.some((row) => row.number === created.villa)
           ? prev.map((row) => (row.number === created.villa ? { ...row, name: created.ownerName } : row))
-          : [...prev, { number: created.villa, name: created.ownerName, extraVehicles: created.extraVehicles ?? 0 }],
+          : [
+              ...prev,
+              {
+                number: created.villa,
+                name: created.ownerName,
+                extraVehicles: created.extraVehicles ?? 0,
+                billingFrom: input.billingFrom ?? null,
+              },
+            ],
       );
       await refresh();
       await logAudit("user.created", created.villa, created.email);

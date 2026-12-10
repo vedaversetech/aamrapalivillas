@@ -268,6 +268,7 @@ export const firebaseBackend: Backend = {
         ownerName: villa.name,
         extraVehicles: 0,
         vehicles: [] as string[],
+        billingFrom: null,
       })),
     );
   },

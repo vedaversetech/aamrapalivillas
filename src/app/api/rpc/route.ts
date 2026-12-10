@@ -247,19 +247,26 @@ const ACTIONS: Record<string, (payload: Payload, ctx: RpcContext) => Promise<unk
     return saved;
   },
 
-  "users.create": async ({ villa, ownerName, email, password, role, extraVehicles }) => {
+  "users.create": async ({ villa, ownerName, email, password, role, extraVehicles, billingFrom }) => {
     const actor = await requireUser();
     requireRole(actor, "admin");
+    const villaNo = String(villa ?? "").trim();
+    if (!villaNo) throw new RpcError(400, "Enter a villa number.", "invalid_villa");
     if (await emailTaken(String(email))) {
       throw new RpcError(400, "This email is already linked to another villa account.", "email_taken");
     }
+    const start = billingFrom === undefined || billingFrom === null || billingFrom === "" ? undefined : String(billingFrom);
+    if (start && !/^\d{4}-(0[1-9]|1[0-2])$/.test(start)) {
+      throw new RpcError(400, "Billing start must look like 2026-12.", "invalid_billing_from");
+    }
     const created = await createUserRecord({
-      villa: String(villa),
+      villa: villaNo,
       ownerName: String(ownerName),
       email: String(email),
       passwordHash: await hashPassword(String(password)),
       role: (role as Role) ?? "owner",
       extraVehicles: Number(extraVehicles ?? 0),
+      billingFrom: start,
     });
     await audit(actor, "user.created", created.villa, created.role);
     await bumpRevision();

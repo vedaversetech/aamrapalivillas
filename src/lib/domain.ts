@@ -180,16 +180,30 @@ export interface VillaRollup {
   arrears: Period[];
 }
 
+/** "2026-12" → { year: 2026, month: 12 }; anything else is ignored. */
+export function periodFromKey(key?: string | null): Period | null {
+  if (!key) return null;
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(key);
+  if (!match) return null;
+  return { year: Number(match[1]), month: Number(match[2]) };
+}
+
 export function villaRollups(
   payments: Payment[],
-  villas: { number: string; name: string }[],
+  villas: { number: string; name: string; billingFrom?: string | null }[],
   monthlyAmount: number,
   fromPeriod: Period = LEDGER_START,
   rateFor?: (period: Period) => number,
 ): VillaRollup[] {
   return villas.map((villa) => {
     const own = payments.filter((p) => p.villa === villa.number);
-    const summary = summarize(own, { monthlyAmount, fromPeriod, rateFor });
+    // A villa added later only owes from its own first month.
+    const ownStart = periodFromKey(villa.billingFrom);
+    const start =
+      ownStart && (ownStart.year > fromPeriod.year || (ownStart.year === fromPeriod.year && ownStart.month > fromPeriod.month))
+        ? ownStart
+        : fromPeriod;
+    const summary = summarize(own, { monthlyAmount, fromPeriod: start, rateFor });
     return {
       villa: villa.number,
       name: villa.name,

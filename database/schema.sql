@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS villas (
      owner_name VARCHAR(120) NOT NULL DEFAULT '',
      extra_vehicles TINYINT UNSIGNED NOT NULL DEFAULT 0,
      vehicles JSON NULL,
+     billing_from CHAR(7) NULL,
      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS users (

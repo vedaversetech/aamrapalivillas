@@ -108,6 +108,8 @@ export async function createUserRecord(input: {
   role?: User["role"];
   passwordHash: string;
   extraVehicles?: number;
+  /** YYYY-MM the villa starts being billed; empty = the society ledger start. */
+  billingFrom?: string;
 }) {
   const id = newId();
   await run(
@@ -124,10 +126,10 @@ export async function createUserRecord(input: {
     ],
   );
   await run(
-    `INSERT INTO villas (villa, owner_name, extra_vehicles, vehicles)
-     VALUES (?, ?, ?, JSON_ARRAY())
-     ON DUPLICATE KEY UPDATE owner_name = VALUES(owner_name), updated_at = NOW()`,
-    [input.villa, input.ownerName, input.extraVehicles ?? 0],
+    `INSERT INTO villas (villa, owner_name, extra_vehicles, vehicles, billing_from)
+     VALUES (?, ?, ?, JSON_ARRAY(), ?)
+     ON DUPLICATE KEY UPDATE owner_name = VALUES(owner_name), billing_from = VALUES(billing_from), updated_at = NOW()`,
+    [input.villa, input.ownerName, input.extraVehicles ?? 0, input.billingFrom || null],
   );
   return (await getUserById(id))!;
 }
@@ -148,6 +150,7 @@ export async function listVillas() {
     ownerName: String(row.owner_name ?? ""),
     extraVehicles: Number(row.extra_vehicles ?? 0),
     vehicles: parseJson<string[]>(row.vehicles, []),
+    billingFrom: row.billing_from ? String(row.billing_from) : null,
   }));
 }
 

@@ -54,9 +54,13 @@ export interface Backend {
     password: string;
     role?: Role;
     extraVehicles?: number;
+    /** YYYY-MM the villa starts being billed (omit for the society ledger start). */
+    billingFrom?: string;
   }): Promise<User>;
   /** Live villa list with the names the office maintains (not the seed file). */
-  listVillas(): Promise<{ villa: string; ownerName: string; extraVehicles: number; vehicles: string[] }[]>;
+  listVillas(): Promise<
+    { villa: string; ownerName: string; extraVehicles: number; vehicles: string[]; billingFrom: string | null }[]
+  >;
   /** Parking: how many extra four-wheelers this villa keeps (0 = only the free one). */
   updateVilla(villa: string, patch: { ownerName?: string; extraVehicles?: number; vehicles?: string[] }): Promise<{
     villa: string;

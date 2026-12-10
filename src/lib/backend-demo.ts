@@ -406,6 +406,7 @@ export const demoBackend: Backend = {
         ownerName: villa.name,
         extraVehicles: 0,
         vehicles: [] as string[],
+        billingFrom: null,
       })),
     );
   },

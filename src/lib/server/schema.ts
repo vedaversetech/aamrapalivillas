@@ -11,6 +11,7 @@ export const SCHEMA_STATEMENTS: string[] = [
      owner_name VARCHAR(120) NOT NULL DEFAULT '',
      extra_vehicles TINYINT UNSIGNED NOT NULL DEFAULT 0,
      vehicles JSON NULL,
+     billing_from CHAR(7) NULL,
      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
@@ -194,6 +195,11 @@ export const SCHEMA_STATEMENTS: string[] = [
  * schema upgrades itself on Hostinger without anyone touching phpMyAdmin.
  */
 export const COLUMN_MIGRATIONS: { table: string; columns: { name: string; ddl: string }[] }[] = [
+  {
+    // Villas added later start billing from their own month; older rows stay NULL (= ledger start).
+    table: "villas",
+    columns: [{ name: "billing_from", ddl: "billing_from CHAR(7) NULL" }],
+  },
   {
     table: "sessions",
     columns: [

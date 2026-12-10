@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stateIndex, summarize, yearGrid } from "@/lib/domain";
+import { currentPeriod, periodFromKey, stateIndex, summarize, villaRollups, yearGrid } from "@/lib/domain";
 import type { Payment } from "@/lib/types";
 
 function payment(partial: Partial<Payment>): Payment {
@@ -61,5 +61,28 @@ describe("yearGrid", () => {
     expect(cells[0].state).toBe("due");
     expect(cells[5].state).toBe("due");
     expect(cells[11].state).toBe("upcoming");
+  });
+});
+
+describe("villaRollups", () => {
+  it("starts a newly added villa from its own billing month", () => {
+    const now = currentPeriod();
+    const start = `${now.year}-${String(now.month).padStart(2, "0")}`;
+    const [added] = villaRollups([], [{ number: "51", name: "New owner", billingFrom: start }], 1200);
+    expect(added.dueCount).toBe(1);
+    expect(added.dueAmount).toBe(1200);
+  });
+
+  it("keeps the ledger start for villas with no billing month", () => {
+    const [old] = villaRollups([], [{ number: "1", name: "Old owner", billingFrom: null }], 1200);
+    expect(old.dueCount).toBeGreaterThan(1);
+  });
+});
+
+describe("periodFromKey", () => {
+  it("parses a stored month and rejects junk", () => {
+    expect(periodFromKey("2026-12")).toEqual({ year: 2026, month: 12 });
+    expect(periodFromKey("2026-13")).toBeNull();
+    expect(periodFromKey(null)).toBeNull();
   });
 });

@@ -3,16 +3,18 @@
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Car, CircleCheck, MessageCircle, PencilLine, Search, UserRound, Wallet } from "lucide-react";
+import { Car, CircleCheck, MessageCircle, PencilLine, Plus, RefreshCw, Search, UserRound, Wallet } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/components/providers/auth-provider";
 import { useData } from "@/components/providers/data-provider";
 import { PaymentRow } from "@/components/app/payment-row";
 import { ShareLogin } from "@/components/app/share-login";
-import { Badge, Button, Card, Divider, EmptyState, Input, Progress, Skeleton } from "@/components/ui/primitives";
+import { Badge, Button, Card, Divider, EmptyState, Field, Input, Progress, Skeleton } from "@/components/ui/primitives";
 import { Dialog, DialogContent, DialogHeader, Sheet } from "@/components/ui/overlays";
 import { formatDate, formatMobile, inr, periodsLabel } from "@/lib/format";
 import { villaRollups } from "@/lib/domain";
 import { rateForMonth } from "@/lib/billing";
+import { currentPeriod } from "@/lib/domain";
 import { ROLE_LABELS } from "@/lib/config";
 import type { Period, User } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -26,13 +28,26 @@ export default function AdminVillasPage() {
 }
 
 function VillasAdmin() {
-  const { payments, users, villas, settings, loading, updateVilla } = useData();
+  const { user: me } = useAuth();
+  const { payments, users, villas, settings, loading, updateVilla, createLogin } = useData();
+  const isAdmin = me?.role === "admin";
   const params = useSearchParams();
   const [search, setSearch] = useState("");
   const [activeVilla, setActiveVilla] = useState<string | null>(params.get("villa"));
   const [sharing, setSharing] = useState<User | null>(null);
   const [parking, setParking] = useState<{ villa: string; extra: number } | null>(null);
   const [parkingSaving, setParkingSaving] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [newVilla, setNewVilla] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newExtra, setNewExtra] = useState(0);
+  const [newStart, setNewStart] = useState(() => {
+    const period = currentPeriod();
+    return `${period.year}-${String(period.month).padStart(2, "0")}`;
+  });
+  const [addingBusy, setAddingBusy] = useState(false);
 
   const rollups = useMemo(
     () => villaRollups(payments, villas, settings.monthlyAmount, undefined, (period) => rateForMonth(settings, period)),
@@ -52,6 +67,47 @@ function VillasAdmin() {
   const activeUser = users.find((u) => u.villa === activeVilla);
 
   if (loading) return <Skeleton className="h-96 rounded-2xl" />;
+
+  const openAdd = () => {
+    const period = currentPeriod();
+    setNewVilla("");
+    setNewName("");
+    setNewEmail("");
+    setNewPassword("");
+    setNewExtra(0);
+    setNewStart(`${period.year}-${String(period.month).padStart(2, "0")}`);
+    setAdding(true);
+  };
+
+  const submitAdd = async () => {
+    const number = newVilla.trim();
+    if (!number) return toast.error("Enter the villa number, for example 51 or 42/2.");
+    if (villas.some((row) => row.number === number)) return toast.error(`Villa ${number} already exists.`);
+    if (newName.trim().length < 3) return toast.error("Enter the full owner name.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(newEmail.trim())) return toast.error("Enter a valid email address.");
+    if (newPassword.length < 8 || !/[a-zA-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      return toast.error("Use a password of 8+ characters with a letter and a number.");
+    }
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(newStart)) return toast.error("Pick the month billing starts from.");
+    setAddingBusy(true);
+    try {
+      const created = await createLogin({
+        villa: number,
+        ownerName: newName.trim(),
+        email: newEmail.trim().toLowerCase(),
+        password: newPassword,
+        extraVehicles: newExtra,
+        billingFrom: newStart,
+      });
+      toast.success(`Villa ${created.villa} added with a portal login.`);
+      setAdding(false);
+      setSharing(created);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not add the villa.");
+    } finally {
+      setAddingBusy(false);
+    }
+  };
 
   const openOwner = (villa: string) => {
     const account = users.find((u) => u.villa === villa);
@@ -73,9 +129,16 @@ function VillasAdmin() {
             themselves from their profile.
           </p>
         </div>
-        <div className="relative w-full max-w-xs">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--muted)]" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search villa or owner" className="h-10 pl-9" />
+        <div className="flex w-full max-w-sm items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--muted)]" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search villa or owner" className="h-10 pl-9" />
+          </div>
+          {isAdmin && (
+            <Button variant="secondary" className="h-10 shrink-0" onClick={openAdd}>
+              <Plus className="size-4" /> Add villa
+            </Button>
+          )}
         </div>
       </div>
 
@@ -342,6 +405,62 @@ function VillasAdmin() {
       </Dialog>
 
       <ShareLogin user={sharing} open={!!sharing} withName onOpenChange={(open) => !open && setSharing(null)} />
+
+      <Dialog open={adding} onOpenChange={(open) => !open && setAdding(false)}>
+        <DialogContent>
+          <DialogHeader
+            title="Add a villa"
+            description="Creates the villa and its owner login in the database. Billing starts from the month you pick, so nothing earlier shows as dues."
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Villa number" hint="Use 51 for a new villa, or 42/2 for a sub-plot.">
+              <Input value={newVilla} onChange={(event) => setNewVilla(event.target.value)} placeholder="51" className="font-mono" />
+            </Field>
+            <Field label="Billing starts" hint="First month this villa owes maintenance.">
+              <Input type="month" value={newStart} onChange={(event) => setNewStart(event.target.value)} />
+            </Field>
+          </div>
+          <Field label="Owner name" className="mt-3">
+            <Input value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Mr. / Mrs. Full name" />
+          </Field>
+          <Field label="Login email" className="mt-3" hint="Receipts and password resets go here.">
+            <Input value={newEmail} onChange={(event) => setNewEmail(event.target.value)} type="email" placeholder="owner@example.com" />
+          </Field>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label="First password">
+              <div className="flex gap-2">
+                <Input value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="font-mono" placeholder="At least 8 characters" />
+                <Button
+                  variant="secondary"
+                  className="shrink-0"
+                  title="Generate a password"
+                  onClick={() => setNewPassword(`Amrapali@${Math.floor(1000 + Math.random() * 9000)}`)}
+                >
+                  <RefreshCw className="size-4" />
+                </Button>
+              </div>
+            </Field>
+            <Field label="Extra four-wheelers" hint={`Each extra adds ${inr(settings.parkingFee)}/month.`}>
+              <Input
+                type="number"
+                min={0}
+                max={3}
+                value={newExtra}
+                onChange={(event) => setNewExtra(Math.max(0, Math.min(3, Number(event.target.value) || 0)))}
+                className="font-mono"
+              />
+            </Field>
+          </div>
+          <div className="mt-4 flex gap-2">
+            <Button variant="secondary" full onClick={() => setAdding(false)}>
+              Cancel
+            </Button>
+            <Button full loading={addingBusy} onClick={submitAdd}>
+              Add villa
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

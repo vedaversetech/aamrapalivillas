@@ -110,7 +110,9 @@ export const mysqlBackend: Backend = {
   },
 
   listVillas() {
-    return call<{ villa: string; ownerName: string; extraVehicles: number; vehicles: string[] }[]>("villas.list");
+    return call<{ villa: string; ownerName: string; extraVehicles: number; vehicles: string[]; billingFrom: string | null }[]>(
+      "villas.list",
+    );
   },
 
   updateVilla(villa, patch) {
