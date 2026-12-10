@@ -147,6 +147,18 @@ export default function LoginPage() {
           <p className="mx-auto mt-4 max-w-[42ch] text-center text-[10.5px] leading-relaxed text-[var(--muted)]">
             © {new Date().getFullYear()} {SOCIETY.legalName} · {SOCIETY.domain}
           </p>
+
+          <p className="mx-auto mt-1.5 flex items-center justify-center gap-1 text-center text-[10.5px] text-[var(--muted)]">
+            Design &amp; maintained by{" "}
+            <a
+              href="https://vedaverse.tech"
+              target="_blank"
+              rel="noreferrer noopener"
+              className="font-semibold text-[var(--brand)] underline-offset-2 hover:underline"
+            >
+              vedaverse.tech
+            </a>
+          </p>
         </section>
       </div>
     </div>

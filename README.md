@@ -245,3 +245,7 @@ curl -s https://aamrapalivillas.org.in/api/health
 * Payment proof uploads (fallback path) are written to `public/uploads` on disk; back that folder up with the database.
 * One login per villa. A second family member can be added later by extending the roles model (`users` already supports several mobile numbers).
 * `robots.txt` disallows indexing — this is a private portal.
+
+---
+
+Designed & maintained by [vedaverse.tech](https://vedaverse.tech).
