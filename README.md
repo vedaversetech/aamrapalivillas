@@ -71,14 +71,26 @@ npm run db:schema  # regenerate database/schema.sql from the code
 3. Dashboard → **Settings → Webhooks** → add
    `https://aamrapalivillas.org.in/api/webhooks/razorpay`, event **`payment.captured`**, and paste the signing secret as `RAZORPAY_WEBHOOK_SECRET`.
 
-The moment keys are present, the pay screen switches from "upload a screenshot" to a **Pay ₹X securely** button:
+The pay screen (`/pay`) is **gateway-first**: pick the months, check the receipt summary, press **Pay ₹X securely**.
+There is no amount box, no transaction-ID box and no screenshot upload for the payer — Razorpay confirms the money,
+so the portal creates the receipt itself.
 
-1. `POST /api/razorpay/order` — the server prices the bill itself (maintenance × months + parking), creates the Razorpay order and returns it. A tampered browser cannot underpay.
+1. `POST /api/razorpay/order` — the server prices the bill itself (maintenance × months + parking), creates the Razorpay
+   order and returns it. A tampered browser cannot underpay.
 2. Razorpay Checkout collects UPI / card / net banking.
-3. `POST /api/razorpay/verify` — HMAC signature check **plus** a fresh `GET /v1/payments/{id}` to confirm the capture and amount, then the payment is stored as **verified**, the revision counter is bumped (all open tabs update instantly) and a receipt email goes out.
+3. `POST /api/razorpay/verify` — HMAC signature check **plus** a fresh `GET /v1/payments/{id}` to confirm the capture and
+   amount, then the payment is stored as **verified**, the revision counter is bumped (all open tabs update instantly)
+   and a receipt email goes out.
 4. The webhook repeats the same insert idempotently, so a closed tab or a lost callback never loses a payment.
 
-The old UPI-and-screenshot path stays available as a fallback (it is what you see when Razorpay keys are absent).
+**Before the keys are added** the pay screen shows the same summary with an amber *"Online payment is not live yet"*
+notice instead of the button — nothing is hidden, nobody is confused about why they cannot pay.
+
+**Offline money (cash / cheque / NEFT)** is recorded by the office, not the owner: **Society office → Payments →
+Record entry**, which keeps the UPI/proof fields for auditing.
+
+**Test keys** (`rzp_test_…`) work unchanged — the checkout runs in Razorpay test mode and the receipt card shows a
+*Test mode* badge, so you can rehearse the whole flow with test cards and test UPI IDs before going live.
 
 ---
 
@@ -87,7 +99,7 @@ The old UPI-and-screenshot path stays available as a fallback (it is what you se
 * Every villa may park **one** four-wheeler free.
 * Each extra one adds a fixed monthly charge (`parkingFee`, default ₹500 — editable in **Admin → Settings**).
 * **Admin → Villas & owners → Parking** sets how many extra vehicles a villa keeps.
-* The pay screen shows the split: *Maintenance ₹1,200 + Extra vehicle parking ₹500 × N months*, and the receipt reference stays the same (`T 25 D 2026`).
+* The pay screen adds parking to the receipt summary: every selected month is `rate + ₹500 × extra vehicles`, and the reference stays the same (`T 25 D 2026`).
 
 Parking changes apply to future payments only; historical receipts are never rewritten.
 
