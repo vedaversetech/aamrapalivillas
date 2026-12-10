@@ -1,0 +1,120 @@
+export type Role = "owner" | "coordinator" | "manager" | "admin";
+
+export type PaymentStatus = "pending" | "verified" | "rejected";
+
+export type PaymentMode = "UPI" | "IMPS" | "NEFT" | "RTGS" | "Cheque" | "Cash";
+
+export type PaymentSource = "portal" | "migration" | "admin" | "gateway";
+
+export type PaymentKind = "maintenance" | "drive";
+
+export interface Period {
+  year: number;
+  month: number; // 1-12
+}
+
+export interface User {
+  id: string;
+  villa: string;
+  ownerName: string;
+  email: string;
+  mobiles: string[];
+  role: Role;
+  active: boolean;
+  createdAt: string;
+  lastLoginAt?: string;
+  /** demo-mode only; never used with real Firebase auth */
+  passwordHash?: string;
+}
+
+export interface Payment {
+  id: string;
+  villa: string;
+  ownerName: string;
+  email: string;
+  kind: PaymentKind;
+  driveId?: string;
+  periods: Period[];
+  amount: number;
+  paidOn: string;
+  mode: PaymentMode;
+  tid: string;
+  proofUrl?: string;
+  proofPath?: string;
+  status: PaymentStatus;
+  note?: string;
+  rejectReason?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  source: PaymentSource;
+  createdAt: string;
+}
+
+export interface Drive {
+  id: string;
+  title: string;
+  description: string;
+  kind: "festival" | "special";
+  amount: number;
+  flexibleAmount: boolean;
+  dueDate: string;
+  emoji: string;
+  active: boolean;
+  createdBy: string;
+  createdAt: string;
+}
+
+export type ReportStatus = "open" | "in_progress" | "resolved";
+
+export interface ReportReply {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorRole: Role;
+  message: string;
+  at: string;
+}
+
+export interface IssueReport {
+  id: string;
+  code: string;
+  villa: string;
+  userId: string;
+  userName: string;
+  category: "bug" | "payment" | "suggestion" | "other";
+  message: string;
+  page: string;
+  status: ReportStatus;
+  snapshotUrl?: string;
+  context?: {
+    userAgent?: string;
+    viewport?: string;
+    theme?: string;
+    errors?: string[];
+  };
+  replies: ReportReply[];
+  createdAt: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  actorId: string;
+  actorName: string;
+  action: string;
+  target: string;
+  meta?: string;
+}
+
+export interface SocietySettings {
+  societyName: string;
+  monthlyAmount: number;
+  upiId: string;
+  upiName: string;
+  dueWindowFrom: number;
+  dueWindowTo: number;
+  reminderEmails: boolean;
+  supportEmail: string;
+  /** Leading letter of the payment reference — "T" for Triplex villas. */
+  referencePrefix: string;
+}

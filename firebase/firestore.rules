@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isStaff() {
+      return signedIn() && me().role in ['coordinator', 'manager', 'admin'];
+    }
+    function isAdmin() { return signedIn() && me().role == 'admin'; }
+
+    match /users/{uid} {
+      allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
+      // admins manage everyone; owners may only touch their own contact fields
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.villa == resource.data.villa
+            && request.resource.data.ownerName == resource.data.ownerName
+            && request.resource.data.active == resource.data.active);
+    }
+
+    match /payments/{id} {
+      allow read: if isStaff() || (signedIn() && resource.data.villa == me().villa);
+      allow create: if signedIn()
+        && request.resource.data.villa == me().villa
+        && request.resource.data.status == 'pending'
+        && request.resource.data.source in ['portal'];
+      allow update, delete: if isStaff();
+    }
+
+    match /drives/{id} {
+      allow read: if signedIn();
+      allow write: if isStaff();
+    }
+
+    match /reports/{id} {
+      allow read: if isStaff() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isStaff()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    match /settings/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /audit/{id} {
+      allow read: if isStaff();
+      allow create: if signedIn();
+      allow update, delete: if false;
+    }
+  }
+}

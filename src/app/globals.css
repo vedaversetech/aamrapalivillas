@@ -1,26 +1,241 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #f6f4ee;
+  --bg-soft: #efece3;
+  --surface: #ffffff;
+  --surface-2: #fbf9f4;
+  --surface-3: #f3efe6;
+  --border: #e3ddd0;
+  --border-strong: #d2c9b8;
+  --ink: #14211b;
+  --ink-soft: #35473e;
+  --muted: #64766c;
+  --brand: #0d7a4b;
+  --brand-strong: #095c39;
+  --brand-soft: #e6f5ed;
+  --brand-ring: rgba(13, 122, 75, 0.18);
+  --gold: #c8891a;
+  --gold-strong: #a86f0c;
+  --gold-soft: #fbf1d9;
+  --danger: #b93a2b;
+  --danger-soft: #fbe9e6;
+  --warn: #a8681b;
+  --warn-soft: #fdf1dc;
+  --success: #0f7a4a;
+  --success-soft: #e6f5ed;
+  --shadow-sm: 0 1px 2px rgba(20, 33, 27, 0.06);
+  --shadow-md: 0 10px 30px -12px rgba(20, 33, 27, 0.18);
+  --shadow-lg: 0 28px 60px -28px rgba(20, 33, 27, 0.32);
+  --receipt: #fffdf8;
+}
+
+[data-theme="dark"] {
+  --bg: #07120d;
+  --bg-soft: #0a1712;
+  --surface: #0d1c16;
+  --surface-2: #11251c;
+  --surface-3: #16302348;
+  --border: #1e3529;
+  --border-strong: #2a4a39;
+  --ink: #e9f2ec;
+  --ink-soft: #c6d8cd;
+  --muted: #8ba79a;
+  --brand: #3cba86;
+  --brand-strong: #5ed3a0;
+  --brand-soft: #0f2b20;
+  --brand-ring: rgba(60, 186, 134, 0.22);
+  --gold: #e8b95f;
+  --gold-strong: #f3cd85;
+  --gold-soft: #2a2315;
+  --danger: #f0786a;
+  --danger-soft: #2b1613;
+  --warn: #e6b466;
+  --warn-soft: #2a2214;
+  --success: #4cc794;
+  --success-soft: #0f2b20;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 12px 34px -16px rgba(0, 0, 0, 0.7);
+  --shadow-lg: 0 30px 70px -30px rgba(0, 0, 0, 0.85);
+  --receipt: #0f2018;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-bg-soft: var(--bg-soft);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-gold: var(--gold);
+  --color-gold-strong: var(--gold-strong);
+  --color-gold-soft: var(--gold-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-receipt: var(--receipt);
+  --font-sans: var(--font-sans-var), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-var), ui-monospace, monospace;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --shadow-soft: var(--shadow-sm);
+  --shadow-card: var(--shadow-md);
+  --shadow-float: var(--shadow-lg);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: var(--brand);
+    color: #fff;
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility grain {
+  background-image: radial-gradient(circle at 1px 1px, rgba(20, 33, 27, 0.05) 1px, transparent 0);
+  background-size: 18px 18px;
+}
+
+@utility card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1.05rem;
+  box-shadow: var(--shadow-sm);
+}
+
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--surface-3);
+  border-radius: 0.6rem;
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: shimmer 1.4s infinite;
+}
+
+[data-theme="dark"] .skeleton::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* ---------- Receipt flourishes ---------- */
+.receipt-edge {
+  --tooth: 12px;
+  mask-image: radial-gradient(var(--tooth) at var(--tooth) 100%, transparent 98%, #000 100%) 0 0/ calc(var(--tooth) * 2) 100%;
+}
+
+.receipt-bottom {
+  position: relative;
+}
+.receipt-bottom::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 14px;
+  background: radial-gradient(circle at 7px 0, transparent 6.5px, var(--receipt) 7px) -7px 0 / 14px 14px repeat-x;
+}
+
+.dotted-leader {
+  flex: 1;
+  border-bottom: 1.5px dotted var(--border-strong);
+  margin: 0 0.6rem;
+  transform: translateY(-4px);
+}
+
+.stamp {
+  transform: rotate(-11deg);
+  border: 2.5px double var(--brand);
+  color: var(--brand);
+  letter-spacing: 0.18em;
+  opacity: 0.9;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.marquee-track {
+  display: inline-flex;
+  animation: marquee 38s linear infinite;
+  will-change: transform;
+}
+.marquee-track:hover {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-rise {
+  animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 var(--brand-ring); }
+  70% { box-shadow: 0 0 0 12px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.pulse-ring {
+  animation: pulse-ring 2s infinite;
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
 }

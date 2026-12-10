@@ -1,0 +1,23 @@
+{
+  "name": "Aamrapali Resi-Com Villa Owners Co Op Housing Services Society Ltd.",
+  "short_name": "Aamrapali",
+  "description": "Maintenance payments, receipts and society collections for Aamrapali Resi-Com villa owners.",
+  "start_url": "/login",
+  "display": "standalone",
+  "background_color": "#f6f4ee",
+  "theme_color": "#0d7a4b",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

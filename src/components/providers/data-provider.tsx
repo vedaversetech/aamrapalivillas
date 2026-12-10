@@ -1,0 +1,297 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useAuth } from "./auth-provider";
+import type { PaymentInput } from "@/lib/backend";
+import { DEFAULT_SETTINGS, STAFF_ROLES } from "@/lib/config";
+import { currentPeriod, driveProgress, summarize, yearGrid } from "@/lib/domain";
+import type { AuditEntry, Drive, IssueReport, Payment, SocietySettings, User } from "@/lib/types";
+
+interface DataContextValue {
+  loading: boolean;
+  payments: Payment[];
+  myPayments: Payment[];
+  drives: Drive[];
+  users: User[];
+  reports: IssueReport[];
+  settings: SocietySettings;
+  audit: AuditEntry[];
+  isStaff: boolean;
+  grid: ReturnType<typeof yearGrid>;
+  summary: ReturnType<typeof summarize>;
+  pendingQueue: Payment[];
+  refresh: () => Promise<void>;
+  addPayment: (input: PaymentInput) => Promise<Payment>;
+  importPayments: (inputs: PaymentInput[]) => Promise<number>;
+  reviewPayment: (id: string, status: "verified" | "rejected", reason?: string) => Promise<void>;
+  editPayment: (id: string, patch: Partial<Payment>) => Promise<void>;
+  removePayment: (id: string) => Promise<void>;
+  saveDrive: (drive: Drive) => Promise<void>;
+  removeDrive: (id: string) => Promise<void>;
+  submitReport: (input: Omit<Parameters<NonNullable<ReturnType<typeof useAuth>["backend"]>["createReport"]>[0], "user">) => Promise<IssueReport>;
+  replyReport: (id: string, message: string, status?: IssueReport["status"]) => Promise<void>;
+  updateSettings: (patch: Partial<SocietySettings>) => Promise<void>;
+  updateUserRecord: (user: User) => Promise<void>;
+}
+
+const DataContext = createContext<DataContextValue | null>(null);
+
+export function DataProvider({ children }: { children: React.ReactNode }) {
+  const { user, backend } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [drives, setDrives] = useState<Drive[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [reports, setReports] = useState<IssueReport[]>([]);
+  const [audit, setAudit] = useState<AuditEntry[]>([]);
+  const [settings, setSettings] = useState<SocietySettings>(DEFAULT_SETTINGS);
+
+  const isStaff = !!user && STAFF_ROLES.includes(user.role);
+
+  const refresh = useCallback(async () => {
+    if (!backend || !user) {
+      setPayments([]);
+      setDrives([]);
+      setUsers([]);
+      setReports([]);
+      setAudit([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const [paymentsData, drivesData, settingsData, reportsData] = await Promise.all([
+        backend.listPayments(),
+        backend.listDrives(),
+        backend.getSettings(),
+        backend.listReports(),
+      ]);
+      setPayments(paymentsData);
+      setDrives(drivesData);
+      setSettings({ ...DEFAULT_SETTINGS, ...settingsData });
+      setReports(
+        STAFF_ROLES.includes(user.role)
+          ? reportsData
+          : reportsData.filter((report) => report.userId === user.id),
+      );
+      if (STAFF_ROLES.includes(user.role)) {
+        const [usersData, auditData] = await Promise.all([backend.listUsers(), backend.listAudit()]);
+        setUsers(usersData);
+        setAudit(auditData);
+      } else {
+        setUsers([]);
+        setAudit([]);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [backend, user]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const myPayments = useMemo(() => {
+    if (!user) return [];
+    return payments
+      .filter((payment) => payment.villa === user.villa)
+      .sort((a, b) => b.paidOn.localeCompare(a.paidOn));
+  }, [payments, user]);
+
+  const grid = useMemo(() => {
+    const period = currentPeriod();
+    return yearGrid(myPayments, period.year, { monthlyAmount: settings.monthlyAmount, current: period });
+  }, [myPayments, settings.monthlyAmount]);
+
+  const summary = useMemo(
+    () => summarize(myPayments, { monthlyAmount: settings.monthlyAmount }),
+    [myPayments, settings.monthlyAmount],
+  );
+
+  const pendingQueue = useMemo(
+    () =>
+      payments
+        .filter((p) => p.status === "pending")
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [payments],
+  );
+
+  const logAudit = useCallback(
+    async (action: string, target: string, meta?: string) => {
+      if (!backend || !user) return;
+      await backend.logAudit({ actorId: user.id, actorName: user.ownerName, action, target, meta });
+      setAudit((prev) => [
+        { id: `${Date.now()}`, at: new Date().toISOString(), actorId: user.id, actorName: user.ownerName, action, target, meta },
+        ...prev,
+      ]);
+    },
+    [backend, user],
+  );
+
+  const addPayment = useCallback(
+    async (input: PaymentInput) => {
+      if (!backend) throw new Error("Not ready");
+      const payment = await backend.createPayment(input);
+      setPayments((prev) => [payment, ...prev]);
+      await logAudit("payment.created", `${payment.villa} · ${payment.tid}`, `₹${payment.amount}`);
+      return payment;
+    },
+    [backend, logAudit],
+  );
+
+  const importPayments = useCallback(
+    async (inputs: PaymentInput[]) => {
+      if (!backend) return 0;
+      const count = await backend.bulkCreatePayments(inputs);
+      await refresh();
+      await logAudit("payments.imported", `${count} records`, "migration");
+      return count;
+    },
+    [backend, refresh, logAudit],
+  );
+
+  const reviewPayment = useCallback(
+    async (id: string, status: "verified" | "rejected", reason?: string) => {
+      if (!backend || !user) return;
+      const patch: Partial<Payment> = {
+        status,
+        reviewedBy: user.ownerName,
+        reviewedAt: new Date().toISOString(),
+        rejectReason: status === "rejected" ? reason : undefined,
+      };
+      const updated = await backend.updatePayment(id, patch);
+      setPayments((prev) => prev.map((p) => (p.id === id ? updated : p)));
+      await logAudit(`payment.${status}`, updated.villa, reason);
+    },
+    [backend, user, logAudit],
+  );
+
+  const editPayment = useCallback(
+    async (id: string, patch: Partial<Payment>) => {
+      if (!backend) return;
+      const updated = await backend.updatePayment(id, patch);
+      setPayments((prev) => prev.map((p) => (p.id === id ? updated : p)));
+      await logAudit("payment.edited", updated.villa, Object.keys(patch).join(", "));
+    },
+    [backend, logAudit],
+  );
+
+  const removePayment = useCallback(
+    async (id: string) => {
+      if (!backend) return;
+      const target = payments.find((p) => p.id === id);
+      await backend.deletePayment(id);
+      setPayments((prev) => prev.filter((p) => p.id !== id));
+      await logAudit("payment.deleted", target?.villa ?? id);
+    },
+    [backend, payments, logAudit],
+  );
+
+  const saveDrive = useCallback(
+    async (drive: Drive) => {
+      if (!backend) return;
+      const saved = await backend.saveDrive(drive);
+      setDrives((prev) => {
+        const exists = prev.some((d) => d.id === saved.id);
+        return exists ? prev.map((d) => (d.id === saved.id ? saved : d)) : [saved, ...prev];
+      });
+      await logAudit("drive.saved", saved.title, `₹${saved.amount}`);
+    },
+    [backend, logAudit],
+  );
+
+  const removeDrive = useCallback(
+    async (id: string) => {
+      if (!backend) return;
+      await backend.deleteDrive(id);
+      setDrives((prev) => prev.filter((d) => d.id !== id));
+      await logAudit("drive.deleted", id);
+    },
+    [backend, logAudit],
+  );
+
+  const submitReport = useCallback<DataContextValue["submitReport"]>(
+    async (input) => {
+      if (!backend || !user) throw new Error("Not ready");
+      const report = await backend.createReport({ ...input, user });
+      setReports((prev) => [report, ...prev]);
+      await logAudit("report.created", report.code, input.category);
+      return report;
+    },
+    [backend, user, logAudit],
+  );
+
+  const replyReport = useCallback(
+    async (id: string, message: string, status?: IssueReport["status"]) => {
+      if (!backend || !user) return;
+      const reply = {
+        id: `r_${Date.now()}`,
+        authorId: user.id,
+        authorName: user.ownerName,
+        authorRole: user.role,
+        message,
+        at: new Date().toISOString(),
+      };
+      const updated = await backend.replyToReport(id, reply, status);
+      setReports((prev) => prev.map((r) => (r.id === id ? { ...r, ...updated } : r)));
+    },
+    [backend, user],
+  );
+
+  const updateSettings = useCallback(
+    async (patch: Partial<SocietySettings>) => {
+      if (!backend) return;
+      const next = await backend.saveSettings(patch);
+      setSettings(next);
+      await logAudit("settings.updated", "society", Object.keys(patch).join(", "));
+    },
+    [backend, logAudit],
+  );
+
+  const updateUserRecord = useCallback(
+    async (record: User) => {
+      if (!backend) return;
+      const saved = await backend.saveUser(record);
+      setUsers((prev) => prev.map((u) => (u.id === saved.id ? saved : u)));
+      await logAudit("user.updated", record.villa, `role: ${record.role}`);
+    },
+    [backend, logAudit],
+  );
+
+  const value: DataContextValue = {
+    loading,
+    payments,
+    myPayments,
+    drives,
+    users,
+    reports,
+    settings,
+    audit,
+    isStaff,
+    grid,
+    summary,
+    pendingQueue,
+    refresh,
+    addPayment,
+    importPayments,
+    reviewPayment,
+    editPayment,
+    removePayment,
+    saveDrive,
+    removeDrive,
+    submitReport,
+    replyReport,
+    updateSettings,
+    updateUserRecord,
+  };
+
+  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
+}
+
+export function useData() {
+  const ctx = useContext(DataContext);
+  if (!ctx) throw new Error("useData must be used inside DataProvider");
+  return ctx;
+}
+
+export { driveProgress };

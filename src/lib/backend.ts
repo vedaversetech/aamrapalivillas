@@ -1,0 +1,101 @@
+import type {
+  AuditEntry,
+  Drive,
+  IssueReport,
+  Payment,
+  Role,
+  SocietySettings,
+  User,
+} from "./types";
+
+export interface PaymentInput {
+  villa: string;
+  ownerName: string;
+  email: string;
+  kind: "maintenance" | "drive";
+  driveId?: string;
+  periods: { year: number; month: number }[];
+  amount: number;
+  paidOn: string;
+  mode: Payment["mode"];
+  tid: string;
+  note?: string;
+  proofUrl?: string;
+  proofPath?: string;
+  source?: Payment["source"];
+}
+
+export interface Backend {
+  mode: "demo" | "firebase";
+
+  signIn(identifier: string, password: string): Promise<User>;
+  signOut(): Promise<void>;
+  restore(): Promise<User | null>;
+  requestPasswordReset(email: string): Promise<void>;
+  resetPassword(token: string, password: string): Promise<void>;
+  changePassword(current: string, next: string): Promise<void>;
+  checkEmailAvailable(email: string): Promise<boolean>;
+
+  listUsers(): Promise<User[]>;
+  getUser(id: string): Promise<User | null>;
+  findUserByIdentifier(identifier: string): Promise<User | null>;
+  saveUser(user: User): Promise<User>;
+  updateProfile(id: string, patch: Pick<User, "email" | "mobiles">): Promise<User>;
+
+  listPayments(): Promise<Payment[]>;
+  createPayment(input: PaymentInput): Promise<Payment>;
+  bulkCreatePayments(inputs: PaymentInput[]): Promise<number>;
+  updatePayment(id: string, patch: Partial<Payment>): Promise<Payment>;
+  deletePayment(id: string): Promise<void>;
+
+  listDrives(): Promise<Drive[]>;
+  saveDrive(drive: Drive): Promise<Drive>;
+  deleteDrive(id: string): Promise<void>;
+
+  listReports(): Promise<IssueReport[]>;
+  createReport(input: {
+    user: User;
+    category: IssueReport["category"];
+    message: string;
+    page: string;
+    snapshot: string | null;
+    context: IssueReport["context"];
+  }): Promise<IssueReport>;
+  replyToReport(id: string, reply: IssueReport["replies"][number], status?: IssueReport["status"]): Promise<IssueReport>;
+
+  getSettings(): Promise<SocietySettings>;
+  saveSettings(patch: Partial<SocietySettings>): Promise<SocietySettings>;
+
+  uploadProof(file: File, path: string): Promise<{ url: string; path: string }>;
+
+  listAudit(): Promise<AuditEntry[]>;
+  logAudit(entry: Omit<AuditEntry, "id" | "at">): Promise<void>;
+
+  resetDemoData?(): Promise<void>;
+}
+
+export class AppError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+    this.name = "AppError";
+  }
+}
+
+export const ERRORS = {
+  invalidCredentials: "Email/mobile or password is incorrect.",
+  inactive: "This account has been deactivated. Please contact the society office.",
+  duplicateTid: "This transaction ID has already been recorded. Please check your receipt.",
+  duplicatePeriod: "A payment for one of the selected months is already on record.",
+  notFound: "We could not find an account with those details.",
+  emailTaken: "This email is already linked to another villa account.",
+} as const;
+
+export function roleRank(role: Role) {
+  return { owner: 0, coordinator: 1, manager: 2, admin: 3 }[role];
+}
+
+export function canManage(role: Role, minimum: Role = "coordinator") {
+  return roleRank(role) >= roleRank(minimum);
+}

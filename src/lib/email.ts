@@ -1,0 +1,102 @@
+import "server-only";
+import { SOCIETY } from "./config";
+
+interface MailPayload {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+}
+
+export async function sendMail({ to, subject, html, text }: MailPayload) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM ?? `${SOCIETY.name} <onboarding@resend.dev>`;
+
+  if (!apiKey) {
+    console.info(`[email:skipped] ${subject} → ${to}`);
+    return { skipped: true as const };
+  }
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${apiKey}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ from, to: [to], subject, html, text: text ?? undefined }),
+  });
+
+  if (!res.ok) {
+    const detail = await res.text();
+    console.error(`[email:failed] ${to} · ${res.status} ${detail}`);
+    return { skipped: false as const, ok: false as const };
+  }
+  return { skipped: false as const, ok: true as const };
+}
+
+function shell(title: string, body: string) {
+  return `<!doctype html><html><body style="margin:0;background:#f6f4ee;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#14211b">
+  <div style="max-width:560px;margin:0 auto;background:#fffdf8;border:1px solid #e3ddd0;border-radius:18px;overflow:hidden">
+    <div style="padding:22px 24px;border-bottom:1px dashed #d2c9b8">
+      <p style="margin:0;font-size:9px;line-height:1.5;letter-spacing:.14em;text-transform:uppercase;color:#64766c">${SOCIETY.legalName}</p>
+      <h1 style="margin:6px 0 0;font-size:20px;letter-spacing:-.02em">${title}</h1>
+    </div>
+    <div style="padding:22px 24px;font-size:14px;line-height:1.6">${body}</div>
+    <div style="padding:16px 24px;border-top:1px dashed #d2c9b8;font-size:11px;color:#64766c">
+      Automated message from the ${SOCIETY.name} maintenance portal · ${SOCIETY.domain}. Please do not reply to this email.
+    </div>
+  </div></body></html>`;
+}
+
+export function reminderEmail(opts: {
+  ownerName: string;
+  villa: string;
+  months: string[];
+  amount: number;
+  dueWindowTo: number;
+  upiId: string;
+  portalUrl: string;
+  reference?: string;
+}) {
+  const list = opts.months.map((month) => `<li>${month}</li>`).join("");
+  return {
+    subject: `Maintenance pending · ${opts.reference || `Villa ${opts.villa}`} · ${opts.months[0]}`,
+    html: shell(
+      "Maintenance reminder",
+      `<p>Dear ${opts.ownerName},</p>
+       <p>Our records show the following maintenance month(s) are still pending for <strong>Villa ${opts.villa}</strong>:</p>
+       <ul style="padding-left:18px">${list}</ul>
+       <p style="margin:18px 0;font-size:22px;font-weight:700">₹${opts.amount.toLocaleString("en-IN")}</p>
+       <p>If you have already paid, record the payment in the portal so the office can verify it:</p>
+       <p><a href="${opts.portalUrl}/pay" style="display:inline-block;background:#0d7a4b;color:#fff;padding:11px 18px;border-radius:10px;text-decoration:none;font-weight:600">Record payment</a></p>
+       <p style="color:#64766c;font-size:12px">Dues are collected between the 1st and ${opts.dueWindowTo}th of every month. UPI: ${opts.upiId}</p>`,
+    ),
+  };
+}
+
+export function receiptEmail(opts: {
+  ownerName: string;
+  villa: string;
+  amount: number;
+  periods: string;
+  tid: string;
+  receiptUrl: string;
+  reference?: string;
+}) {
+  return {
+    subject: `${opts.reference || `Villa ${opts.villa}`} · ₹${opts.amount.toLocaleString("en-IN")} received`,
+    html: shell(
+      "Payment recorded",
+      `<p>Dear ${opts.ownerName},</p>
+       <p>We have recorded your maintenance payment for <strong>Villa ${opts.villa}</strong>.</p>
+       <table style="width:100%;font-size:13px;margin:14px 0;border-collapse:collapse">
+         <tr><td style="padding:6px 0;color:#64766c">Period</td><td style="text-align:right">${opts.periods}</td></tr>
+         ${opts.reference ? `<tr><td style="padding:6px 0;color:#64766c">Reference</td><td style="text-align:right;font-family:ui-monospace,monospace">${opts.reference}</td></tr>` : ""}
+         <tr><td style="padding:6px 0;color:#64766c">Transaction</td><td style="text-align:right;font-family:ui-monospace,monospace">${opts.tid}</td></tr>
+         <tr><td style="padding:6px 0;color:#64766c">Amount</td><td style="text-align:right;font-weight:700">₹${opts.amount.toLocaleString("en-IN")}</td></tr>
+       </table>
+       <p><a href="${opts.receiptUrl}" style="display:inline-block;background:#0d7a4b;color:#fff;padding:11px 18px;border-radius:10px;text-decoration:none;font-weight:600">View receipt</a></p>
+       <p style="color:#64766c;font-size:12px">Verification usually happens within a day. You can follow the status in My payments.</p>`,
+    ),
+  };
+}
