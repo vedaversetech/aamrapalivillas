@@ -26,7 +26,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useData } from "@/components/providers/data-provider";
 import { Avatar, Badge, Button } from "@/components/ui/primitives";
-import { ROLE_LABELS, STAFF_ROLES } from "@/lib/config";
+import { DEMO_MODE, ROLE_LABELS, STAFF_ROLES } from "@/lib/config";
 import { inr } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -108,6 +108,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link href="/dashboard" onClick={() => setMobileOpen(false)}>
           <Wordmark />
         </Link>
+        {DEMO_MODE && (
+          <p
+            className="mt-2.5 rounded-md bg-[var(--warn-soft)] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--warn)]"
+            title="Data is stored in this browser only. Switch NEXT_PUBLIC_DATA_MODE to firebase before inviting owners."
+          >
+            Preview data · this device only
+          </p>
+        )}
       </div>
 
       <div className="mx-3 mb-4 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3">
