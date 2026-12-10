@@ -2,10 +2,12 @@
 
 import { AppError, type Backend, type PaymentInput } from "./backend";
 import type {
+  ActiveSessionAdmin,
   AuditEntry,
   Drive,
   IssueReport,
   Payment,
+  SessionOverview,
   SocietySettings,
   User,
 } from "./types";
@@ -155,6 +157,30 @@ export const mysqlBackend: Backend = {
 
   replyToReport(id, reply, status) {
     return call<IssueReport>("reports.reply", { id, reply, status });
+  },
+
+  listSessions() {
+    return call<SessionOverview>("sessions.list");
+  },
+
+  revokeSession(id, userId) {
+    return call<{ current: boolean }>("sessions.revoke", { id, userId });
+  },
+
+  revokeOtherSessions() {
+    return call<number>("sessions.revokeOthers");
+  },
+
+  blockSession(id, userId) {
+    return call<boolean>("sessions.block", { id, userId });
+  },
+
+  unblockDevice(id, userId) {
+    return call<boolean>("sessions.unblock", { id, userId });
+  },
+
+  listAllSessions() {
+    return call<ActiveSessionAdmin[]>("sessions.all");
   },
 
   getSettings() {

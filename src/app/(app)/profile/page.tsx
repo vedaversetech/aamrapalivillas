@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BadgeCheck,
@@ -162,10 +163,13 @@ export default function ProfilePage() {
               {user.email} · joined {relativeTime(user.createdAt)}
             </p>
           </div>
-          <div className="flex items-center gap-1.5 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-[11.5px] text-[var(--muted)]">
+          <Link
+            href="/security"
+            className="flex items-center gap-1.5 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-[11.5px] text-[var(--muted)] transition hover:bg-[var(--surface-3)] hover:text-[var(--ink)]"
+          >
             <ShieldCheck className="size-3.5 text-[var(--brand)]" />
             Session secured · 7-day sliding
-          </div>
+          </Link>
         </div>
 
         <Divider className="my-4" />
@@ -292,6 +296,17 @@ export default function ProfilePage() {
               <Button variant="secondary" full onClick={() => setConfirmPw(true)}>
                 <KeyRound className="size-4" /> Change password
               </Button>
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader title="Sign-in activity" subtitle="Devices, IP addresses and last sign-in" />
+            <div className="p-5 pt-4">
+              <Link href="/security">
+                <Button variant="secondary" full>
+                  <ShieldCheck className="size-4" /> Review active devices
+                </Button>
+              </Link>
             </div>
           </Card>
         </div>

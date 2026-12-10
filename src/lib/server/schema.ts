@@ -31,10 +31,54 @@ export const SCHEMA_STATEMENTS: string[] = [
 
   `CREATE TABLE IF NOT EXISTS sessions (
      token CHAR(64) NOT NULL PRIMARY KEY,
+     public_id CHAR(24) NOT NULL DEFAULT '',
      user_id CHAR(36) NOT NULL,
+     ip VARCHAR(45) NOT NULL DEFAULT '',
+     user_agent VARCHAR(255) NOT NULL DEFAULT '',
+     device VARCHAR(16) NOT NULL DEFAULT '',
+     browser VARCHAR(24) NOT NULL DEFAULT '',
+     os VARCHAR(24) NOT NULL DEFAULT '',
+     city VARCHAR(96) NOT NULL DEFAULT '',
+     region VARCHAR(96) NOT NULL DEFAULT '',
+     country VARCHAR(96) NOT NULL DEFAULT '',
+     lat DECIMAL(9,4) NULL,
+     lon DECIMAL(9,4) NULL,
      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+     last_seen_at DATETIME NULL,
      expires_at DATETIME NOT NULL,
-     KEY idx_sessions_user (user_id)
+     KEY idx_sessions_user (user_id),
+     KEY idx_sessions_public (public_id)
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS login_events (
+     id CHAR(24) NOT NULL PRIMARY KEY,
+     user_id CHAR(36) NOT NULL,
+     at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+     outcome ENUM('success','blocked','failed') NOT NULL DEFAULT 'success',
+     ip VARCHAR(45) NOT NULL DEFAULT '',
+     device VARCHAR(16) NOT NULL DEFAULT '',
+     browser VARCHAR(24) NOT NULL DEFAULT '',
+     os VARCHAR(24) NOT NULL DEFAULT '',
+     user_agent VARCHAR(255) NOT NULL DEFAULT '',
+     city VARCHAR(96) NOT NULL DEFAULT '',
+     region VARCHAR(96) NOT NULL DEFAULT '',
+     country VARCHAR(96) NOT NULL DEFAULT '',
+     lat DECIMAL(9,4) NULL,
+     lon DECIMAL(9,4) NULL,
+     KEY idx_events_user (user_id, at)
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS device_blocks (
+     id CHAR(24) NOT NULL PRIMARY KEY,
+     user_id CHAR(36) NOT NULL,
+     device_key CHAR(64) NOT NULL,
+     label VARCHAR(190) NOT NULL DEFAULT '',
+     device VARCHAR(16) NOT NULL DEFAULT '',
+     browser VARCHAR(24) NOT NULL DEFAULT '',
+     os VARCHAR(24) NOT NULL DEFAULT '',
+     blocked_by_name VARCHAR(120) NOT NULL DEFAULT '',
+     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+     UNIQUE KEY uniq_block (user_id, device_key)
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
   `CREATE TABLE IF NOT EXISTS password_resets (
@@ -129,6 +173,36 @@ export const SCHEMA_STATEMENTS: string[] = [
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
   `INSERT IGNORE INTO meta (k, v) VALUES ('revision', '1')`,
+];
+
+/**
+ * Columns added after the first release. `CREATE TABLE IF NOT EXISTS` never
+ * touches an existing table, so these are applied one by one on boot — the
+ * schema upgrades itself on Hostinger without anyone touching phpMyAdmin.
+ */
+export const COLUMN_MIGRATIONS: { table: string; columns: { name: string; ddl: string }[] }[] = [
+  {
+    table: "sessions",
+    columns: [
+      { name: "public_id", ddl: "public_id CHAR(24) NOT NULL DEFAULT ''" },
+      { name: "ip", ddl: "ip VARCHAR(45) NOT NULL DEFAULT ''" },
+      { name: "user_agent", ddl: "user_agent VARCHAR(255) NOT NULL DEFAULT ''" },
+      { name: "device", ddl: "device VARCHAR(16) NOT NULL DEFAULT ''" },
+      { name: "browser", ddl: "browser VARCHAR(24) NOT NULL DEFAULT ''" },
+      { name: "os", ddl: "os VARCHAR(24) NOT NULL DEFAULT ''" },
+      { name: "city", ddl: "city VARCHAR(96) NOT NULL DEFAULT ''" },
+      { name: "region", ddl: "region VARCHAR(96) NOT NULL DEFAULT ''" },
+      { name: "country", ddl: "country VARCHAR(96) NOT NULL DEFAULT ''" },
+      { name: "lat", ddl: "lat DECIMAL(9,4) NULL" },
+      { name: "lon", ddl: "lon DECIMAL(9,4) NULL" },
+      { name: "last_seen_at", ddl: "last_seen_at DATETIME NULL" },
+    ],
+  },
+];
+
+/** Statements that must run after the columns exist. Safe to repeat. */
+export const DATA_MIGRATIONS: string[] = [
+  `UPDATE sessions SET public_id = SUBSTRING(SHA2(token, 256), 1, 24) WHERE public_id = ''`,
 ];
 
 export function schemaSqlFile() {

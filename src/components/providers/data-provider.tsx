@@ -10,6 +10,8 @@ import type { AuditEntry, Drive, IssueReport, Payment, Period, SocietySettings, 
 
 interface DataContextValue {
   loading: boolean;
+  /** Bumped whenever the shared data reloads — screens watching live state use it. */
+  revision: number;
   payments: Payment[];
   myPayments: Payment[];
   drives: Drive[];
@@ -44,6 +46,7 @@ const DataContext = createContext<DataContextValue | null>(null);
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const { user, backend } = useAuth();
   const [loading, setLoading] = useState(true);
+  const [revision, setRevision] = useState(0);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [drives, setDrives] = useState<Drive[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -89,6 +92,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
     } finally {
       setLoading(false);
+      setRevision((value) => value + 1);
     }
   }, [backend, user]);
 
@@ -333,6 +337,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const value: DataContextValue = {
     loading,
+    revision,
     payments,
     myPayments,
     drives,

@@ -131,12 +131,27 @@ All lists show skeleton placeholders while fetching, and every submit button sho
 | Own payments, receipts, profile | ✅ | ✅ | ✅ | ✅ |
 | Verify payments, reply to reports | — | ✅ | ✅ | ✅ |
 | Ledger, villas & parking, drives | — | — | ✅ | ✅ |
+| See all active sessions, revoke or block a device | own | all | all | all |
 | Roles, society settings, owner names | — | — | — | ✅ |
 
 Admin is also a villa owner (Villa 25) — there is no second account to maintain. Owner names and villa numbers are read-only for owners.
 
-**Owner pages:** `/dashboard` · `/pay` · `/payments` · `/receipt/[id]` · `/drives` · `/reports` · `/profile`
-**Office pages:** `/admin` · `/admin/payments` · `/admin/villas` · `/admin/users` · `/admin/drives` · `/admin/reports` · `/admin/settings` · `/admin/import`
+**Owner pages:** `/dashboard` · `/pay` · `/payments` · `/receipt/[id]` · `/drives` · `/reports` · `/security` · `/profile`
+**Office pages:** `/admin` · `/admin/payments` · `/admin/villas` · `/admin/users` · `/admin/sessions` · `/admin/drives` · `/admin/reports` · `/admin/settings` · `/admin/import`
+
+---
+
+## 7b. Sign-in activity
+
+Each sign-in records the device (`Mobile` / `Tablet` / `Desktop`), browser, OS, IP address and — for public IPs — an
+approximate city with coordinates.
+
+* `/security` lists every device signed in to the account with a pulsing dot on the current one, a confirmation
+  dialog before revoking or blocking, "sign out all other devices", the last ten sign-in attempts (including refused
+  ones) and a small OpenStreetMap preview of the most recent location.
+* `/admin/sessions` is the same view for the whole society, grouped by villa, with revoke/block for the office.
+* Blocking remembers the browser fingerprint, so that device is refused at the next sign-in until it is unblocked.
+* Location lookup can be disabled with `GEO_LOOKUP=off`; private IPs are never sent anywhere.
 
 ---
 

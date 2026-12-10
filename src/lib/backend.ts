@@ -1,9 +1,11 @@
 import type {
+  ActiveSessionAdmin,
   AuditEntry,
   Drive,
   IssueReport,
   Payment,
   Role,
+  SessionOverview,
   SocietySettings,
   User,
 } from "./types";
@@ -69,6 +71,18 @@ export interface Backend {
     context: IssueReport["context"];
   }): Promise<IssueReport>;
   replyToReport(id: string, reply: IssueReport["replies"][number], status?: IssueReport["status"]): Promise<IssueReport>;
+
+  /** Every device signed in to this account, plus its recent sign-in trail. */
+  listSessions(): Promise<SessionOverview>;
+  /** Signs one device out. `userId` is only used by staff managing someone else. */
+  revokeSession(id: string, userId?: string): Promise<{ current: boolean }>;
+  /** Signs out every device except the one making the request. */
+  revokeOtherSessions(): Promise<number>;
+  /** Signs the device out and refuses it at the next sign-in until unblocked. */
+  blockSession(id: string, userId?: string): Promise<boolean>;
+  unblockDevice(id: string, userId?: string): Promise<boolean>;
+  /** Staff view: all active sessions across the society. */
+  listAllSessions(): Promise<ActiveSessionAdmin[]>;
 
   getSettings(): Promise<SocietySettings>;
   saveSettings(patch: Partial<SocietySettings>): Promise<SocietySettings>;

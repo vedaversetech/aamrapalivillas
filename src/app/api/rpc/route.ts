@@ -7,12 +7,24 @@ import {
   destroySession,
   hashPassword,
   newToken,
+  publicIdForToken,
   sessionToken,
   setPassword,
   touchSession,
   updateLastLogin,
   verifyPassword,
 } from "@/lib/server/auth";
+import {
+  allActiveSessions,
+  blockSession,
+  isDeviceBlocked,
+  loginContext,
+  recordLoginEvent,
+  revokeOtherSessions,
+  revokeSession,
+  sessionOverview,
+  unblockDevice,
+} from "@/lib/server/sessions";
 import {
   checkPaymentPeriods,
   createUserRecord,
@@ -98,16 +110,33 @@ async function audit(actor: User, action: string, target: string, meta?: string)
   await logAuditRecord({ actorId: actor.id, actorName: actor.ownerName, action, target, meta });
 }
 
-const ACTIONS: Record<string, (payload: Payload) => Promise<unknown>> = {
+interface RpcContext {
+  request: Request;
+}
+
+const ACTIONS: Record<string, (payload: Payload, ctx: RpcContext) => Promise<unknown>> = {
   // ------------------------------------------------------------------ auth
-  "auth.signIn": async ({ identifier, password }) => {
+  "auth.signIn": async ({ identifier, password }, { request }) => {
     const found = await findUserByIdentifier(String(identifier ?? ""));
     if (!found) throw new RpcError(401, "Email/mobile or password is incorrect.", "invalid");
     if (!found.active) throw new RpcError(403, "This account has been deactivated. Please contact the office.", "inactive");
     const ok = await verifyPassword(String(password ?? ""), found.passwordHash);
     if (!ok) throw new RpcError(401, "Email/mobile or password is incorrect.", "invalid");
-    await createSession(found.id);
+
+    const meta = await loginContext(request);
+    if (await isDeviceBlocked(found.id, meta.userAgent)) {
+      await recordLoginEvent(found.id, "blocked", meta);
+      await bumpRevision();
+      throw new RpcError(
+        403,
+        "This device has been blocked for your account. Sign in from another device or contact the society office.",
+        "device_blocked",
+      );
+    }
+
+    await createSession(found.id, meta);
     await updateLastLogin(found.id);
+    await recordLoginEvent(found.id, "success", meta);
     await bumpRevision();
     return stripHash(found);
   },
@@ -473,6 +502,79 @@ const ACTIONS: Record<string, (payload: Payload) => Promise<unknown>> = {
     await requireUser();
     return currentRevision();
   },
+
+  // -------------------------------------------------------------- sessions
+  "sessions.list": async () => {
+    const user = await requireUser();
+    const token = await sessionToken();
+    const currentId = token ? await publicIdForToken(token) : null;
+    return sessionOverview(user.id, currentId);
+  },
+
+  "sessions.revoke": async ({ id, userId }) => {
+    const actor = await requireUser();
+    const targetId = userId && userId !== actor.id ? String(userId) : actor.id;
+    if (targetId !== actor.id) {
+      requireRole(actor, "coordinator");
+      const target = await getUserById(targetId);
+      if (!target) throw new RpcError(404, "Account not found.", "not_found");
+      await audit(actor, "session.revoked", target.villa, "by staff");
+    } else {
+      await audit(actor, "session.revoked", actor.villa);
+    }
+    const removed = await revokeSession(targetId, String(id));
+    if (!removed) throw new RpcError(404, "That session has already ended.", "not_found");
+    const token = await sessionToken();
+    const currentId = token ? await publicIdForToken(token) : null;
+    await bumpRevision();
+    return { current: String(id) === currentId };
+  },
+
+  "sessions.revokeOthers": async () => {
+    const user = await requireUser();
+    const token = await sessionToken();
+    const currentId = token ? await publicIdForToken(token) : null;
+    const count = await revokeOtherSessions(user.id, currentId);
+    await audit(user, "session.revoked_others", user.villa, `${count} device(s)`);
+    await bumpRevision();
+    return count;
+  },
+
+  "sessions.block": async ({ id, userId }) => {
+    const actor = await requireUser();
+    const targetId = userId && userId !== actor.id ? String(userId) : actor.id;
+    if (targetId !== actor.id) {
+      requireRole(actor, "coordinator");
+      const target = await getUserById(targetId);
+      if (!target) throw new RpcError(404, "Account not found.", "not_found");
+      await audit(actor, "session.blocked", target.villa, "by staff");
+    } else {
+      await audit(actor, "session.blocked", actor.villa);
+    }
+    const blocked = await blockSession(targetId, String(id), actor.ownerName);
+    if (!blocked) throw new RpcError(404, "That session has already ended.", "not_found");
+    await bumpRevision();
+    return true;
+  },
+
+  "sessions.unblock": async ({ id, userId }) => {
+    const actor = await requireUser();
+    const targetId = userId && userId !== actor.id ? String(userId) : actor.id;
+    if (targetId !== actor.id) requireRole(actor, "coordinator");
+    const removed = await unblockDevice(targetId, String(id));
+    if (!removed) throw new RpcError(404, "That device is not blocked.", "not_found");
+    await audit(actor, "session.unblocked", actor.villa);
+    await bumpRevision();
+    return true;
+  },
+
+  "sessions.all": async () => {
+    const actor = await requireUser();
+    requireRole(actor, "coordinator");
+    const token = await sessionToken();
+    const currentId = token ? await publicIdForToken(token) : null;
+    return allActiveSessions(currentId);
+  },
 };
 
 export async function POST(request: Request) {
@@ -498,7 +600,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: `Unknown action: ${action}` }, { status: 404 });
   }
   try {
-    const data = await handler(body.payload ?? {});
+    const data = await handler(body.payload ?? {}, { request });
     return NextResponse.json({ ok: true, data });
   } catch (error) {
     if (error instanceof RpcError) {

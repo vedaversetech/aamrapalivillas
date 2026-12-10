@@ -58,6 +58,9 @@ RAZORPAY_WEBHOOK_SECRET=…
 RESEND_API_KEY=re_…
 EMAIL_FROM="Aamrapali Resi-Com <maintenance@aamrapalivillas.org.in>"
 CRON_SECRET=some-long-random-string
+
+# Optional: set to "off" to stop the sign-in location lookup (see Security below).
+GEO_LOOKUP=on
 ```
 
 `NEXT_PUBLIC_*` values are baked in at build time — rebuild after changing them.
@@ -157,3 +160,25 @@ missing (`CREATE TABLE IF NOT EXISTS`), and no destructive migration is generate
 | Webhook 401 | `RAZORPAY_WEBHOOK_SECRET` differs from the dashboard |
 | Reminders not sending | `RESEND_API_KEY` missing (mails are logged, not sent) |
 | Photos 404 after redeploy | `public/uploads` was not preserved — restore the folder |
+
+---
+
+## Security: active sessions and sign-in locations
+
+Every sign-in stores the device name (parsed from the user agent), the IP address and — when the IP is public — an
+approximate city/state/country with city-level coordinates.
+
+* Owners see this at **Sign-in activity** (`/security`): live dot on the current device, revoke, block, sign out all
+  other devices, the last ten sign-in attempts and a small map of the most recent one.
+* The office sees every signed-in device for the whole society at **Society office → Active sessions**
+  (`/admin/sessions`) and can revoke or block any of them.
+* **Revoke** deletes that session. **Block** deletes it *and* remembers the browser, so its next sign-in is refused
+  until it is unblocked from the owner's Security page. Every action is written to the audit trail with the actor name.
+
+Location lookup sends only the IP address to a public, key-less geolocation registry (`ipwho.is` by default).
+Private and loopback addresses are never looked up, coordinates are rounded to ~1 km, and setting `GEO_LOOKUP=off`
+(or `GEO_LOOKUP_URL` to your own instance) keeps every request on your server.
+
+Sessions live in the `sessions` table and sign-in history in `login_events`; both are created automatically the first
+time the app talks to the database. JSON API clients are told apart from browsers by reading `X-Forwarded-For` —
+make sure your host forwards it (Hostinger, Vercel and Cloudflare all do).

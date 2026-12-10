@@ -36,14 +36,60 @@ export interface SessionUser extends User {
   sessionToken: string;
 }
 
-export async function createSession(userId: string) {
+/** Everything we know about the device that is signing in. */
+export interface SessionMeta {
+  ip: string;
+  userAgent: string;
+  device: string;
+  browser: string;
+  os: string;
+  city: string;
+  region: string;
+  country: string;
+  lat: number | null;
+  lon: number | null;
+}
+
+const EMPTY_META: SessionMeta = {
+  ip: "",
+  userAgent: "",
+  device: "Unknown",
+  browser: "Unknown",
+  os: "Unknown",
+  city: "",
+  region: "",
+  country: "",
+  lat: null,
+  lon: null,
+};
+
+const toSqlDate = (date: Date) => date.toISOString().slice(0, 19).replace("T", " ");
+
+export async function createSession(userId: string, meta: SessionMeta = EMPTY_META) {
   const token = newToken();
+  const publicId = randomBytes(12).toString("hex");
   const expires = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
-  await run("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)", [
-    token,
-    userId,
-    expires.toISOString().slice(0, 19).replace("T", " "),
-  ]);
+  await run(
+    `INSERT INTO sessions
+       (token, public_id, user_id, ip, user_agent, device, browser, os, city, region, country, lat, lon, last_seen_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)`,
+    [
+      token,
+      publicId,
+      userId,
+      meta.ip.slice(0, 45),
+      meta.userAgent.slice(0, 255),
+      meta.device.slice(0, 16),
+      meta.browser.slice(0, 24),
+      meta.os.slice(0, 24),
+      meta.city.slice(0, 96),
+      meta.region.slice(0, 96),
+      meta.country.slice(0, 96),
+      meta.lat,
+      meta.lon,
+      toSqlDate(expires),
+    ],
+  );
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -52,7 +98,7 @@ export async function createSession(userId: string) {
     path: "/",
     maxAge: SESSION_DAYS * 24 * 60 * 60,
   });
-  return token;
+  return { token, publicId };
 }
 
 export async function setPassword(userId: string, passwordHash: string) {
@@ -61,6 +107,12 @@ export async function setPassword(userId: string, passwordHash: string) {
 
 export async function updateLastLogin(userId: string) {
   await run("UPDATE users SET last_login_at = NOW() WHERE id = ?", [userId]);
+}
+
+/** Public id of the session behind a cookie — safe to show in the UI. */
+export async function publicIdForToken(token: string) {
+  const row = await one<{ public_id: string }>("SELECT public_id FROM sessions WHERE token = ?", [token]);
+  return row?.public_id ?? null;
 }
 
 export async function destroySession() {
@@ -78,7 +130,7 @@ export async function sessionToken() {
 /** Sliding expiry: every authenticated request pushes the window forward. */
 export async function touchSession(token: string) {
   const expires = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
-  await run("UPDATE sessions SET expires_at = ? WHERE token = ?", [
+  await run("UPDATE sessions SET expires_at = ?, last_seen_at = NOW() WHERE token = ?", [
     expires.toISOString().slice(0, 19).replace("T", " "),
     token,
   ]);

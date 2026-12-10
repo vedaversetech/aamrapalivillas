@@ -1,6 +1,6 @@
 import "server-only";
 import mysql, { type Pool, type RowDataPacket, type ResultSetHeader } from "mysql2/promise";
-import { SCHEMA_STATEMENTS } from "./schema";
+import { COLUMN_MIGRATIONS, DATA_MIGRATIONS, SCHEMA_STATEMENTS } from "./schema";
 
 let pool: Pool | null = null;
 let schemaReady: Promise<void> | null = null;
@@ -35,11 +35,24 @@ function createPool() {
   });
 }
 
+/**
+ * Everything in this app stores time as UTC ("YYYY-MM-DD HH:MM:SS"). MySQL's
+ * NOW() uses the server time zone, which is UTC on Hostinger but rarely UTC on
+ * a developer machine — pinning the session zone keeps both in step.
+ */
+function pinUtc(pool: Pool) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (pool as any).on("connection", (connection: { query: (sql: string, cb?: () => void) => void }) => {
+    connection.query("SET time_zone = '+00:00'", () => undefined);
+  });
+  return pool;
+}
+
 export function db(): Pool {
   if (!mysqlConfigured()) {
     throw new Error("MySQL is not configured. Set MYSQL_HOST, MYSQL_DATABASE, MYSQL_USER and MYSQL_PASSWORD.");
   }
-  if (!pool) pool = createPool();
+  if (!pool) pool = pinUtc(createPool());
   return pool;
 }
 
@@ -49,6 +62,10 @@ export async function ensureSchema() {
     schemaReady = (async () => {
       const connection = db();
       for (const statement of SCHEMA_STATEMENTS) {
+        await connection.query(statement);
+      }
+      await applyColumnMigrations(connection);
+      for (const statement of DATA_MIGRATIONS) {
         await connection.query(statement);
       }
       // Default settings row so reads never fail on a fresh database.
@@ -62,6 +79,20 @@ export async function ensureSchema() {
     });
   }
   return schemaReady;
+}
+
+/** Adds columns that were introduced after an installation was created. */
+async function applyColumnMigrations(connection: Pool) {
+  const [existing] = await connection.query<RowDataPacket[]>(
+    "SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()",
+  );
+  const present = new Set(existing.map((row) => `${String(row.t)}.${String(row.c)}`));
+  for (const migration of COLUMN_MIGRATIONS) {
+    for (const column of migration.columns) {
+      if (present.has(`${migration.table}.${column.name}`)) continue;
+      await connection.query(`ALTER TABLE \`${migration.table}\` ADD COLUMN ${column.ddl}`);
+    }
+  }
 }
 
 export async function rows<T = RowDataPacket>(sql: string, params: unknown[] = []): Promise<T[]> {

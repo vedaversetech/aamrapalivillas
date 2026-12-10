@@ -100,6 +100,69 @@ export interface IssueReport {
   createdAt: string;
 }
 
+/** One signed-in device. Owners can review and revoke these at any time. */
+export interface ActiveSession {
+  id: string;
+  device: string;
+  browser: string;
+  os: string;
+  ip: string;
+  userAgent: string;
+  city: string;
+  region: string;
+  country: string;
+  lat: number | null;
+  lon: number | null;
+  createdAt: string;
+  lastSeenAt?: string;
+  expiresAt: string;
+  /** True for the session making the current request. */
+  current: boolean;
+}
+
+export type LoginOutcome = "success" | "blocked" | "failed";
+
+export interface LoginEvent {
+  id: string;
+  at: string;
+  outcome: LoginOutcome;
+  device: string;
+  browser: string;
+  os: string;
+  ip: string;
+  city: string;
+  region: string;
+  country: string;
+  lat: number | null;
+  lon: number | null;
+}
+
+export interface DeviceBlock {
+  id: string;
+  label: string;
+  device: string;
+  browser: string;
+  os: string;
+  blockedBy: string;
+  createdAt: string;
+}
+
+export interface SessionOverview {
+  sessions: ActiveSession[];
+  history: LoginEvent[];
+  blocks: DeviceBlock[];
+  currentId: string | null;
+}
+
+/** Admin view: every active session across the society. */
+export interface ActiveSessionAdmin extends ActiveSession {
+  userId: string;
+  villa: string;
+  ownerName: string;
+  email: string;
+  role: Role;
+}
+
 export interface AuditEntry {
   id: string;
   at: string;

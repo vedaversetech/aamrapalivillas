@@ -4,6 +4,7 @@ import villas from "@/data/villas.json";
 import seedPayments from "@/data/seed-payments.json";
 import { DEFAULT_SETTINGS, DEMO_LOGIN, MAX_MOBILES } from "./config";
 import { AppError, ERRORS, type Backend, type PaymentInput } from "./backend";
+import { localSessionOverview } from "./session-info";
 import { uid } from "./utils";
 import type {
   AuditEntry,
@@ -582,6 +583,32 @@ export const demoBackend: Backend = {
     if (status) report.status = status;
     persist();
     return report;
+  },
+
+  async listSessions() {
+    // Demo mode keeps everything in this browser, so the only session that
+    // exists is the one on this device.
+    return localSessionOverview();
+  },
+
+  async revokeSession() {
+    throw new AppError("unsupported", "Device control is only available on the live server.");
+  },
+
+  async revokeOtherSessions() {
+    return 0;
+  },
+
+  async blockSession() {
+    throw new AppError("unsupported", "Device control is only available on the live server.");
+  },
+
+  async unblockDevice() {
+    throw new AppError("unsupported", "Device control is only available on the live server.");
+  },
+
+  async listAllSessions() {
+    return [];
   },
 
   async getSettings() {

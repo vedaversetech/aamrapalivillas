@@ -13,6 +13,7 @@ import {
   LifeBuoy,
   LogOut,
   Menu,
+  MonitorSmartphone,
   PartyPopper,
   ReceiptText,
   Settings,
@@ -36,6 +37,7 @@ const ownerNav = [
   { href: "/payments", label: "My payments", icon: ReceiptText },
   { href: "/drives", label: "Festival drives", icon: PartyPopper },
   { href: "/reports", label: "Help & reports", icon: LifeBuoy },
+  { href: "/security", label: "Sign-in activity", icon: ShieldCheck },
   { href: "/profile", label: "Profile", icon: CircleUserRound },
 ];
 
@@ -44,6 +46,7 @@ const staffNav = [
   { href: "/admin/payments", label: "Payments", icon: CreditCard },
   { href: "/admin/villas", label: "Villas & owners", icon: Home },
   { href: "/admin/users", label: "Team & access", icon: Users },
+  { href: "/admin/sessions", label: "Active sessions", icon: MonitorSmartphone },
   { href: "/admin/drives", label: "Drives", icon: Sparkles },
   { href: "/admin/reports", label: "Issue inbox", icon: Flag },
   { href: "/admin/settings", label: "Settings", icon: Settings },

@@ -41,7 +41,15 @@ import {
 import { getDownloadURL, getStorage, ref as storageRef, uploadBytes, type FirebaseStorage } from "firebase/storage";
 import { DEFAULT_SETTINGS, MAX_MOBILES } from "./config";
 import { AppError, ERRORS, type Backend, type PaymentInput } from "./backend";
-import type { AuditEntry, Drive, IssueReport, Payment, SocietySettings, User } from "./types";
+import { localSessionOverview } from "./session-info";
+import type {
+  AuditEntry,
+  Drive,
+  IssueReport,
+  Payment,
+  SocietySettings,
+  User,
+} from "./types";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -389,6 +397,30 @@ export const firebaseBackend: Backend = {
     await updateDoc(ref, { replies: [...replies, reply], ...(status ? { status } : {}) });
     const next = await getDoc(ref);
     return { ...(next.data() as unknown as IssueReport), id: next.id };
+  },
+
+  async listSessions() {
+    return localSessionOverview();
+  },
+
+  async revokeSession() {
+    throw new AppError("unsupported", "Device control is only available on the live server.");
+  },
+
+  async revokeOtherSessions() {
+    return 0;
+  },
+
+  async blockSession() {
+    throw new AppError("unsupported", "Device control is only available on the live server.");
+  },
+
+  async unblockDevice() {
+    throw new AppError("unsupported", "Device control is only available on the live server.");
+  },
+
+  async listAllSessions() {
+    return [];
   },
 
   async getSettings() {

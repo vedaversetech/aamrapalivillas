@@ -62,6 +62,17 @@ export function relativeTime(iso: string) {
   return formatDate(iso);
 }
 
+/** "in 6d" / "in 3h" — for session expiry, which is always in the future. */
+export function futureTime(iso: string) {
+  const diff = new Date(iso).getTime() - Date.now();
+  if (!Number.isFinite(diff) || diff <= 0) return "expired";
+  const mins = Math.round(diff / 60000);
+  if (mins < 60) return `in ${mins}m`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `in ${hrs}h`;
+  return `in ${Math.round(hrs / 24)}d`;
+}
+
 export function todayISO() {
   const now = new Date();
   const ist = new Date(now.getTime() + (330 + now.getTimezoneOffset()) * 60000);
