@@ -261,6 +261,9 @@ Month letters are `J F M A M J J A S O N D`. The leading letter is the **Referen
 
 ## 12. Deploying
 
+Full runbook: **[docs/DEPLOY.md](docs/DEPLOY.md)** (Hostinger Node.js app + Hostinger MySQL, DNS, first admin,
+Razorpay, cron, checklist). Short version:
+
 * **Hostinger (the live site):** [docs/HOSTINGER.md](docs/HOSTINGER.md) — Node.js app, MySQL, env vars, cron, SSL, logo/favicon checks.
 * **Vercel:** still works (the repo is already connected). `vercel.json` registers the daily cron; add the same environment variables and set `NEXT_PUBLIC_APP_URL`.
 
