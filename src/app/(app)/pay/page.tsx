@@ -402,7 +402,7 @@ function PayFlow() {
             <StepTitle
               index={1}
               title="Choose the months"
-              hint={bill.parking > 0 ? `${inr(bill.perMonth)} / month` : `₹${rate} per month`}
+              hint={bill.parking > 0 ? `${inr(bill.perMonth)} / month` : `${inr(rate)} per month`}
             />
             <div className="mt-4 flex items-center justify-between">
               <div className="flex items-center gap-1">
