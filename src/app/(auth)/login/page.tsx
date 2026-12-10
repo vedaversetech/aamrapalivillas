@@ -71,13 +71,6 @@ export default function LoginPage() {
         </section>
 
         <section className="mx-auto w-full max-w-[430px]">
-          <div className="mb-6 flex flex-col items-center lg:hidden">
-            <Logo className="h-[58px] w-[170px]" priority />
-            <p className="mt-2 max-w-[34ch] text-center text-[9px] font-semibold uppercase leading-relaxed tracking-[0.12em] text-[var(--muted)]">
-              {SOCIETY.name} · Villa Owners Co Op Housing Services Society Ltd.
-            </p>
-          </div>
-
           <ReceiptPaper>
             <div className="px-6 pb-6 pt-7">
               <div className="text-center">

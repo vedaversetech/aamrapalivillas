@@ -395,6 +395,10 @@ export const demoBackend: Backend = {
     throw new AppError("unsupported", "Resetting someone else's password needs the live server.");
   },
 
+  async createVillaLogin() {
+    throw new AppError("unsupported", "Creating logins needs the live server.");
+  },
+
   async listVillas() {
     return Promise.resolve(
       (villas as { number: string; name: string }[]).map((villa) => ({

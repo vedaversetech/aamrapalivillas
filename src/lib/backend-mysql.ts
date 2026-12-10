@@ -97,6 +97,10 @@ export const mysqlBackend: Backend = {
     return call<User>("users.save", { user });
   },
 
+  createVillaLogin(input) {
+    return call<User>("users.create", input);
+  },
+
   updateProfile(id, patch) {
     return call<User>("users.updateProfile", { id, patch });
   },

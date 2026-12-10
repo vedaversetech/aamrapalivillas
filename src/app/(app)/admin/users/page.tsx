@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { KeyRound, MessageCircle, Search, ShieldCheck, UserCog } from "lucide-react";
+import { KeyRound, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, UserCog } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useData } from "@/components/providers/data-provider";
 import { ShareLogin } from "@/components/app/share-login";
-import { Avatar, Badge, Button, Card, EmptyState, Input, Skeleton } from "@/components/ui/primitives";
+import { Avatar, Badge, Button, Card, EmptyState, Field, Input, Skeleton } from "@/components/ui/primitives";
 import { Dialog, DialogContent, DialogHeader, NativeSelect, Switch } from "@/components/ui/overlays";
 import { ROLE_LABELS, STAFF_ROLES } from "@/lib/config";
 import { formatDate, formatMobile } from "@/lib/format";
@@ -21,14 +21,20 @@ const roleOptions: { value: Role; label: string; body: string }[] = [
 
 export default function AdminUsersPage() {
   const { user: me } = useAuth();
-  const { users, reports, loading, updateUserRecord } = useData();
+  const { users, villas, reports, loading, updateUserRecord, createLogin } = useData();
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("staff");
+  const [filter, setFilter] = useState("all");
   const [editing, setEditing] = useState<User | null>(null);
   const [role, setRole] = useState<Role>("owner");
   const [active, setActive] = useState(true);
   const [saving, setSaving] = useState(false);
   const [sharing, setSharing] = useState<User | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [newVilla, setNewVilla] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [creatingBusy, setCreatingBusy] = useState(false);
 
   const isAdmin = me?.role === "admin";
 
@@ -45,6 +51,46 @@ export default function AdminUsersPage() {
     }
     return [...list].sort((a, b) => Number(b.role !== "owner") - Number(a.role !== "owner") || a.villa.localeCompare(b.villa));
   }, [users, filter, search]);
+
+  const withoutLogin = useMemo(
+    () => villas.filter((villa) => !users.some((account) => account.villa === villa.number)),
+    [villas, users],
+  );
+
+  const openCreate = () => {
+    const first = withoutLogin[0];
+    setNewVilla(first?.number ?? "");
+    setNewName(first?.name ?? "");
+    setNewEmail("");
+    setNewPassword("");
+    setCreating(true);
+  };
+
+  const submitCreate = async () => {
+    const villa = villas.find((row) => row.number === newVilla);
+    if (!villa) return toast.error("Pick a villa.");
+    if (newName.trim().length < 3) return toast.error("Enter the full owner name.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(newEmail.trim())) return toast.error("Enter a valid email address.");
+    if (newPassword.length < 8 || !/[a-zA-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      return toast.error("Use a password of 8+ characters with a letter and a number.");
+    }
+    setCreatingBusy(true);
+    try {
+      const created = await createLogin({
+        villa: villa.number,
+        ownerName: newName.trim(),
+        email: newEmail.trim().toLowerCase(),
+        password: newPassword,
+      });
+      toast.success(`Login created for Villa ${created.villa}.`);
+      setCreating(false);
+      setSharing(created);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create the login.");
+    } finally {
+      setCreatingBusy(false);
+    }
+  };
 
   const counts = useMemo(
     () => ({
@@ -89,8 +135,9 @@ export default function AdminUsersPage() {
         <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--muted)]">Society office</p>
         <h2 className="mt-1 text-[22px] font-bold tracking-tight text-[var(--ink)]">Team &amp; access</h2>
         <p className="mt-1 max-w-[60ch] text-[13px] text-[var(--muted)]">
-          Admin is a villa owner too — villa owners never see this console. Grant manager or co-ordinator rights only to
-          people you trust; every change is audited.
+          Every villa login lives in the database. Open <strong>Login</strong> on any row to view and edit the owner&apos;s
+          email and mobile numbers, set a password and hand the login over on WhatsApp. Villa owners never see this
+          console; grant manager or co-ordinator rights only to people you trust — every change is audited.
         </p>
       </div>
 
@@ -115,10 +162,15 @@ export default function AdminUsersPage() {
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--muted)]" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search villa, owner or email" className="h-10 pl-9" />
           </div>
+          {isAdmin && (
+            <Button variant="secondary" onClick={openCreate} className="h-10 shrink-0">
+              <Plus className="size-4" /> New login
+            </Button>
+          )}
           <NativeSelect value={filter} onChange={(e) => setFilter(e.target.value)} className="h-10 w-auto">
-            <option value="staff">Office team</option>
-            <option value="owners">Villa owners</option>
             <option value="all">Everyone</option>
+            <option value="owners">Villa owners</option>
+            <option value="staff">Office team</option>
             <option value="inactive">Deactivated</option>
           </NativeSelect>
         </div>
@@ -163,11 +215,9 @@ export default function AdminUsersPage() {
                     <Button size="sm" variant="secondary" onClick={() => openEditor(record)}>
                       <KeyRound className="size-3.5" /> Access
                     </Button>
-                    {isAdmin && (
-                      <Button size="sm" variant="ghost" onClick={() => setSharing(record)}>
-                        <MessageCircle className="size-3.5" /> Login
-                      </Button>
-                    )}
+                    <Button size="sm" variant="ghost" onClick={() => setSharing(record)}>
+                      <MessageCircle className="size-3.5" /> Login
+                    </Button>
                   </div>
                 </div>
               </Card>
@@ -176,7 +226,67 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      <ShareLogin user={sharing} open={!!sharing} onOpenChange={(open) => !open && setSharing(null)} />
+      <ShareLogin user={sharing} open={!!sharing} withName onOpenChange={(open) => !open && setSharing(null)} />
+
+      <Dialog open={creating} onOpenChange={(open) => !open && setCreating(false)}>
+        <DialogContent>
+          <DialogHeader
+            title="New villa login"
+            description="Creates the account in the database, linked to the villa. Send the credentials on WhatsApp straight after."
+          />
+          {withoutLogin.length === 0 ? (
+            <p className="rounded-xl bg-[var(--surface-2)] px-3 py-2.5 text-[12.5px] text-[var(--muted)]">
+              Every villa already has a login. Rename or reset one from the list instead.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              <Field label="Villa">
+                <NativeSelect
+                  value={newVilla}
+                  onChange={(event) => {
+                    setNewVilla(event.target.value);
+                    const villa = villas.find((row) => row.number === event.target.value);
+                    setNewName(villa?.name ?? "");
+                  }}
+                >
+                  {withoutLogin.map((villa) => (
+                    <option key={villa.number} value={villa.number}>
+                      #{villa.number} · {villa.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Field>
+              <Field label="Owner name">
+                <Input value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Mr. / Mrs. Full name" />
+              </Field>
+              <Field label="Login email" hint="Password resets and receipts go to this address.">
+                <Input value={newEmail} onChange={(event) => setNewEmail(event.target.value)} type="email" placeholder="owner@example.com" />
+              </Field>
+              <Field label="First password">
+                <div className="flex gap-2">
+                  <Input value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="font-mono" placeholder="At least 8 characters" />
+                  <Button
+                    variant="secondary"
+                    className="shrink-0"
+                    onClick={() => setNewPassword(`Amrapali@${Math.floor(1000 + Math.random() * 9000)}`)}
+                    title="Generate a password"
+                  >
+                    <RefreshCw className="size-4" />
+                  </Button>
+                </div>
+              </Field>
+            </div>
+          )}
+          <div className="mt-4 flex gap-2">
+            <Button variant="secondary" full onClick={() => setCreating(false)}>
+              Cancel
+            </Button>
+            <Button full loading={creatingBusy} onClick={submitCreate} disabled={withoutLogin.length === 0}>
+              Create login
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent>

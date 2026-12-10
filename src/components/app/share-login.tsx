@@ -27,10 +27,24 @@ function fill(template: string, values: Record<string, string>) {
  * One panel for the office: correct an owner's contact details, set their
  * password, then send the whole login over WhatsApp in one tap.
  */
-export function ShareLogin({ user, open, onOpenChange }: { user: User | null; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { backend } = useAuth();
-  const { settings, refresh } = useData();
+export function ShareLogin({
+  user,
+  open,
+  onOpenChange,
+  withName = false,
+}: {
+  user: User | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Office screens can also correct the owner name in the same panel. */
+  withName?: boolean;
+}) {
+  const { backend, user: me } = useAuth();
+  const { settings, refresh, updateUserRecord } = useData();
+  const canRename = withName && me?.role === "admin";
 
+  const [ownerName, setOwnerName] = useState("");
+  const [savedName, setSavedName] = useState("");
   const [email, setEmail] = useState("");
   const [mobiles, setMobiles] = useState<string[]>([]);
   const [newMobile, setNewMobile] = useState("");
@@ -42,6 +56,8 @@ export function ShareLogin({ user, open, onOpenChange }: { user: User | null; op
 
   useEffect(() => {
     if (!user) return;
+    setOwnerName(user.ownerName);
+    setSavedName(user.ownerName);
     setEmail(user.email);
     setMobiles(user.mobiles ?? []);
     setNewMobile("");
@@ -84,8 +100,18 @@ export function ShareLogin({ user, open, onOpenChange }: { user: User | null; op
 
   const saveContacts = async () => {
     if (!backend) return;
+    const name = ownerName.trim();
+    if (canRename && name.length < 3) {
+      return toast.error("Enter the full owner name.");
+    }
+    const renamed = canRename && name !== savedName;
     setSaving(true);
     try {
+      if (renamed) {
+        await updateUserRecord({ ...user, ownerName: name });
+        setSavedName(name);
+        toast.success("Owner name updated. Past receipts keep the historical name.");
+      }
       await backend.updateProfile(user.id, { email, mobiles });
       toast.success("Contact details saved — the office has been notified of the email change.");
       await refresh();
@@ -132,11 +158,17 @@ export function ShareLogin({ user, open, onOpenChange }: { user: User | null; op
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg">
         <DialogHeader
-          title={`Share login · Villa ${user.villa}`}
-          description="Fix the contact details, set a password, then send the login on WhatsApp. Nothing is sent until you press the button."
+          title={`Owner & login · Villa ${user.villa}`}
+          description="Owner name, contact details, password and the WhatsApp hand-off — all saved in the database. Nothing is sent until you press the button."
         />
 
         <div className="space-y-4">
+          {canRename && (
+            <Field label="Owner name" hint="Shown on receipts and reminders. Past receipts keep the old name.">
+              <Input value={ownerName} onChange={(event) => setOwnerName(event.target.value)} placeholder="Mr. / Mrs. Full name" />
+            </Field>
+          )}
+
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Login email" hint="This is also where password resets and receipts go.">
               <Input value={email} onChange={(event) => setEmail(event.target.value.trim())} type="email" />
@@ -195,7 +227,7 @@ export function ShareLogin({ user, open, onOpenChange }: { user: User | null; op
 
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" loading={saving} onClick={saveContacts} disabled={!backend}>
-              <Save className="size-4" /> Save contact details
+              <Save className="size-4" /> {canRename ? "Save details" : "Save contact details"}
             </Button>
             <Button variant="secondary" loading={setting} onClick={applyPassword} disabled={!password}>
               <KeyRound className="size-4" /> Set password

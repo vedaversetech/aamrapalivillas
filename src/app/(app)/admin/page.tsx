@@ -21,14 +21,11 @@ import { Badge, Button, Card, CardHeader, EmptyState, Progress, Skeleton } from 
 import { inr, relativeTime } from "@/lib/format";
 import { currentPeriod, lastMonthsSeries, villaRollups } from "@/lib/domain";
 import { rateForMonth } from "@/lib/billing";
-import villasData from "@/data/villas.json";
 import { MONTHS } from "@/lib/config";
 
-const seedVillas = villasData as { number: string; name: string }[];
 
 export default function AdminOverviewPage() {
-  const { loading, payments, settings, pendingQueue, reports, users, villas: dbVillas } = useData();
-  const villas = dbVillas.length ? dbVillas : seedVillas;
+  const { loading, payments, settings, pendingQueue, reports, users, villas } = useData();
   const period = currentPeriod();
 
   const rollups = useMemo(

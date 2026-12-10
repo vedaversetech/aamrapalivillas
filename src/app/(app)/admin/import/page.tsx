@@ -18,12 +18,9 @@ import { Button, Card, CardHeader, Divider, EmptyState, Skeleton } from "@/compo
 import { Dialog, DialogContent, DialogHeader } from "@/components/ui/overlays";
 import { inr, periodsLabel } from "@/lib/format";
 import { dedupeRows, parseSheetExport, type DedupeResult } from "@/lib/migrate";
-import villasData from "@/data/villas.json";
-
-const villas = villasData as { number: string; name: string }[];
 
 export default function ImportPage() {
-  const { payments, loading, importPayments } = useData();
+  const { payments, loading, importPayments, villas } = useData();
   const [result, setResult] = useState<DedupeResult | null>(null);
   const [fileName, setFileName] = useState("");
   const [parsing, setParsing] = useState(false);

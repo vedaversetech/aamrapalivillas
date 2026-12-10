@@ -3,21 +3,19 @@
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Car, CircleCheck, PencilLine, Search, UserRound, Wallet } from "lucide-react";
+import { Car, CircleCheck, MessageCircle, PencilLine, Search, UserRound, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { useData } from "@/components/providers/data-provider";
 import { PaymentRow } from "@/components/app/payment-row";
-import { Badge, Button, Card, Divider, EmptyState, Field, Input, Progress, Skeleton } from "@/components/ui/primitives";
+import { ShareLogin } from "@/components/app/share-login";
+import { Badge, Button, Card, Divider, EmptyState, Input, Progress, Skeleton } from "@/components/ui/primitives";
 import { Dialog, DialogContent, DialogHeader, Sheet } from "@/components/ui/overlays";
-import { formatDate, inr, periodsLabel } from "@/lib/format";
+import { formatDate, formatMobile, inr, periodsLabel } from "@/lib/format";
 import { villaRollups } from "@/lib/domain";
 import { rateForMonth } from "@/lib/billing";
 import { ROLE_LABELS } from "@/lib/config";
-import type { Period } from "@/lib/types";
-import villasData from "@/data/villas.json";
+import type { Period, User } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-const seedVillas = villasData as { number: string; name: string }[];
 
 export default function AdminVillasPage() {
   return (
@@ -28,15 +26,11 @@ export default function AdminVillasPage() {
 }
 
 function VillasAdmin() {
-  const { payments, users, villas: dbVillas, settings, loading, updateUserRecord, updateVilla } = useData();
-  // Names come from the database; the bundled seed file is only a first-paint fallback.
-  const villas = dbVillas.length ? dbVillas : seedVillas;
+  const { payments, users, villas, settings, loading, updateVilla } = useData();
   const params = useSearchParams();
   const [search, setSearch] = useState("");
   const [activeVilla, setActiveVilla] = useState<string | null>(params.get("villa"));
-  const [renaming, setRenaming] = useState<{ villa: string; name: string } | null>(null);
-  const [newName, setNewName] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [sharing, setSharing] = useState<User | null>(null);
   const [parking, setParking] = useState<{ villa: string; extra: number } | null>(null);
   const [parkingSaving, setParkingSaving] = useState(false);
 
@@ -59,24 +53,13 @@ function VillasAdmin() {
 
   if (loading) return <Skeleton className="h-96 rounded-2xl" />;
 
-  const saveName = async () => {
-    if (!renaming || newName.trim().length < 3) {
-      toast.error("Enter the full owner name.");
+  const openOwner = (villa: string) => {
+    const account = users.find((u) => u.villa === villa);
+    if (!account) {
+      toast.error("No portal account is linked to this villa yet. Create one from Team & access.");
       return;
     }
-    const userRecord = users.find((u) => u.villa === renaming.villa);
-    if (!userRecord) {
-      toast.error("No portal account is linked to this villa yet.");
-      return;
-    }
-    setSaving(true);
-    try {
-      await updateUserRecord({ ...userRecord, ownerName: newName.trim() });
-      toast.success("Owner name updated. Historical receipts keep the old name.");
-      setRenaming(null);
-    } finally {
-      setSaving(false);
-    }
+    setSharing(account);
   };
 
   return (
@@ -86,7 +69,8 @@ function VillasAdmin() {
           <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--muted)]">Society office</p>
           <h2 className="mt-1 text-[22px] font-bold tracking-tight text-[var(--ink)]">Villas &amp; owners</h2>
           <p className="mt-1 text-[13px] text-[var(--muted)]">
-            Owner names are editable only here — owners cannot change them from their profile.
+            Owner name, email and mobile numbers are managed here and stored in the database. Owners cannot rename
+            themselves from their profile.
           </p>
         </div>
         <div className="relative w-full max-w-xs">
@@ -132,9 +116,19 @@ function VillasAdmin() {
                       </td>
                       <td className="px-4 py-3">
                         <p className="font-medium text-[var(--ink)]">{row.name}</p>
-                        <p className="text-[11px] text-[var(--muted)]">
-                          {users.find((u) => u.villa === row.villa) ? ROLE_LABELS[users.find((u) => u.villa === row.villa)!.role] : "No portal account"}
-                        </p>
+                        {(() => {
+                          const account = users.find((u) => u.villa === row.villa);
+                          if (!account) return <p className="text-[11px] text-[var(--muted)]">No portal account</p>;
+                          return (
+                            <>
+                              <p className="truncate text-[11px] text-[var(--muted)]">{account.email}</p>
+                              <p className="font-mono text-[11px] text-[var(--muted)]">
+                                {account.mobiles.length ? account.mobiles.map(formatMobile).join(" · ") : "no mobile saved"}
+                                <span className="ml-1.5 font-sans text-[10px] uppercase tracking-[0.08em]">{ROLE_LABELS[account.role]}</span>
+                              </p>
+                            </>
+                          );
+                        })()}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
@@ -177,11 +171,9 @@ function VillasAdmin() {
                         <Button
                           size="icon"
                           variant="ghost"
-                          onClick={() => {
-                            setRenaming({ villa: row.villa, name: row.name });
-                            setNewName(row.name);
-                          }}
-                          aria-label="Rename owner"
+                          onClick={() => openOwner(row.villa)}
+                          aria-label="Owner details and login"
+                          title="Owner name, contacts, password & WhatsApp"
                         >
                           <PencilLine className="size-3.5" />
                         </Button>
@@ -277,15 +269,8 @@ function VillasAdmin() {
             </div>
 
             <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                full
-                onClick={() => {
-                  setRenaming({ villa: activeRow.villa, name: activeRow.name });
-                  setNewName(activeRow.name);
-                }}
-              >
-                <PencilLine className="size-3.5" /> Rename owner
+              <Button variant="secondary" full onClick={() => openOwner(activeRow.villa)}>
+                <MessageCircle className="size-3.5" /> Owner &amp; login
               </Button>
               <Link href={`/admin/payments`} className="flex-1">
                 <Button full>
@@ -356,25 +341,7 @@ function VillasAdmin() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!renaming} onOpenChange={(open) => !open && setRenaming(null)}>
-        <DialogContent size="sm">
-          <DialogHeader
-            title={`Owner name · Villa ${renaming?.villa ?? ""}`}
-            description="This changes the owner name for future entries. Past receipts keep the historical name for accuracy."
-          />
-          <Field label="Owner name">
-            <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Mr. / Mrs. Full name" />
-          </Field>
-          <div className="mt-4 flex gap-2">
-            <Button variant="secondary" full onClick={() => setRenaming(null)}>
-              Cancel
-            </Button>
-            <Button full loading={saving} onClick={saveName}>
-              Save name
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ShareLogin user={sharing} open={!!sharing} withName onOpenChange={(open) => !open && setSharing(null)} />
     </div>
   );
 }

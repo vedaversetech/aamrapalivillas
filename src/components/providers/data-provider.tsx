@@ -37,6 +37,13 @@ interface DataContextValue {
   replyReport: (id: string, message: string, status?: IssueReport["status"]) => Promise<void>;
   updateSettings: (patch: Partial<SocietySettings>) => Promise<void>;
   updateUserRecord: (user: User) => Promise<void>;
+  createLogin: (input: {
+    villa: string;
+    ownerName: string;
+    email: string;
+    password: string;
+    role?: User["role"];
+  }) => Promise<User>;
   updateVilla: (
     villa: string,
     patch: { ownerName?: string; extraVehicles?: number; vehicles?: string[] },
@@ -344,6 +351,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [backend, refresh, logAudit],
   );
 
+  const createLogin = useCallback(
+    async (input: { villa: string; ownerName: string; email: string; password: string; role?: User["role"] }) => {
+      if (!backend) throw new Error("The database is not ready yet.");
+      const created = await backend.createVillaLogin(input);
+      setUsers((prev) => [...prev, created]);
+      setVillas((prev) =>
+        prev.some((row) => row.number === created.villa)
+          ? prev.map((row) => (row.number === created.villa ? { ...row, name: created.ownerName } : row))
+          : [...prev, { number: created.villa, name: created.ownerName, extraVehicles: created.extraVehicles ?? 0 }],
+      );
+      await refresh();
+      await logAudit("user.created", created.villa, created.email);
+      return created;
+    },
+    [backend, refresh, logAudit],
+  );
+
   const updateUserRecord = useCallback(
     async (record: User) => {
       if (!backend) return;
@@ -384,6 +408,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     replyReport,
     updateSettings,
     updateUserRecord,
+    createLogin,
     updateVilla,
   };
 

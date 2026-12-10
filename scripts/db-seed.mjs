@@ -48,9 +48,10 @@ try {
          VALUES (?, ?, ?, ?, JSON_ARRAY(), ?, 1, ?, ?)`,
         [randomUUID(), String(villa.number), villa.name, email.toLowerCase(), isAdmin ? "admin" : "owner", hashValue, now],
       );
+      // The portal owns these names once seeded — never overwrite an edit from the office.
       await pool.query(
         `INSERT INTO villas (villa, owner_name, extra_vehicles, vehicles) VALUES (?, ?, 0, JSON_ARRAY())
-         ON DUPLICATE KEY UPDATE owner_name = VALUES(owner_name)`,
+         ON DUPLICATE KEY UPDATE villa = VALUES(villa)`,
         [String(villa.number), villa.name],
       );
     }
