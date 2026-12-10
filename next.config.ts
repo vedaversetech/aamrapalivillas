@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source:
-          "/((?!_next/static|_next/image|uploads|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest).*)",
+          "/((?!_next/static|_next/image|uploads|favicons|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest).*)",
         headers: [
           { key: "Cache-Control", value: "no-store, no-cache, must-revalidate, max-age=0" },
         ],

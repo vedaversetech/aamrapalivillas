@@ -30,10 +30,15 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
-      { url: "/logo-light.png", type: "image/png" },
-      { url: "/logo-dark.png", type: "image/png", media: "(prefers-color-scheme: dark)" },
+      { url: "/favicons/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/favicons/icon-512.png", type: "image/png", sizes: "512x512" },
     ],
-    apple: "/logo-light.png",
+    apple: [{ url: "/favicons/apple-touch-icon.png", type: "image/png", sizes: "180x180" }],
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Aamrapali",
+    statusBarStyle: "default",
   },
   openGraph: {
     title: `${SOCIETY.legalName} · Maintenance Portal`,
