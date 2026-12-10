@@ -2,13 +2,13 @@ import { Suspense } from "react";
 import { CheckCircle2, Lock, Receipt, ShieldCheck, Smartphone } from "lucide-react";
 import { LoginForm } from "@/components/auth/login-form";
 import { Barcode, ReceiptPaper } from "@/components/auth/receipt-paper";
-import { BrandMark } from "@/components/brand/logo";
+import { Logo } from "@/components/brand/logo";
 import { SOCIETY } from "@/lib/config";
 
 const highlights = [
-  { icon: Receipt, title: "One receipt per payment", body: "Auto-generated, emailed, and always available in your history." },
-  { icon: Smartphone, title: "Pay from any UPI app", body: "Scan, pay, upload proof — the entry is recorded for you." },
-  { icon: ShieldCheck, title: "Your records, verified", body: "Every entry is reviewed by the society office." },
+  { icon: Receipt, title: "One receipt per payment", body: "Generated the moment money is received and emailed to you." },
+  { icon: Smartphone, title: "Pay online in seconds", body: "UPI, card or net banking — verified automatically, no screenshots." },
+  { icon: ShieldCheck, title: "Everything in one place", body: "Dues calendar, past receipts, festival drives and society notices." },
 ];
 
 export default function LoginPage() {
@@ -18,16 +18,15 @@ export default function LoginPage() {
       <div className="pointer-events-none absolute -bottom-40 right-0 size-[520px] rounded-full bg-[var(--brand)] opacity-[0.12] blur-3xl" />
       <div className="grain pointer-events-none absolute inset-0 opacity-40" />
 
-      <div className="relative mx-auto grid min-h-dvh max-w-6xl items-center gap-10 px-4 py-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:py-16">
+      <div className="relative mx-auto grid min-h-dvh max-w-6xl items-center gap-10 px-4 pb-10 pt-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:py-16">
         <section className="hidden lg:block">
-          <div className="mb-8 flex items-start gap-3">
-            <BrandMark className="mt-0.5 size-11 shrink-0" />
-            <div>
-              <p className="text-[17px] font-bold leading-tight tracking-tight text-[var(--ink)]">{SOCIETY.name}</p>
-              <p className="mt-0.5 max-w-[34ch] text-[10.5px] font-medium uppercase leading-relaxed tracking-[0.13em] text-[var(--muted)]">
-                Villa Owners Co Op Housing Services Society Ltd.
-              </p>
-            </div>
+          <div className="mb-8">
+            <Logo className="h-[74px] w-[215px]" priority />
+            <p className="mt-2.5 max-w-[38ch] text-[10.5px] font-semibold uppercase leading-relaxed tracking-[0.13em] text-[var(--muted)]">
+              {SOCIETY.name}
+              <br />
+              Villa Owners Co Op Housing Services Society Ltd.
+            </p>
           </div>
 
           <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[11.5px] font-medium text-[var(--muted)]">
@@ -46,8 +45,8 @@ export default function LoginPage() {
           </h1>
 
           <p className="mt-5 max-w-[46ch] text-[15px] leading-relaxed text-[var(--ink-soft)]">
-            Sign in to clear dues, upload payment proof, download receipts and follow every society drive — all from
-            one place, on any device.
+            Sign in to pay maintenance, download receipts and follow every society drive — all from one place, on any
+            device.
           </p>
 
           <ul className="mt-8 space-y-4">
@@ -72,20 +71,18 @@ export default function LoginPage() {
         </section>
 
         <section className="mx-auto w-full max-w-[430px]">
-          <div className="mb-6 flex items-start justify-center gap-2.5 lg:hidden">
-            <BrandMark className="mt-0.5 size-9 shrink-0" />
-            <div>
-              <p className="text-[14px] font-bold leading-tight tracking-tight text-[var(--ink)]">{SOCIETY.name}</p>
-              <p className="mt-0.5 max-w-[30ch] text-[9px] font-semibold uppercase leading-relaxed tracking-[0.12em] text-[var(--muted)]">
-                Villa Owners Co Op Housing Services Society Ltd.
-              </p>
-            </div>
+          <div className="mb-6 flex flex-col items-center lg:hidden">
+            <Logo className="h-[58px] w-[170px]" priority />
+            <p className="mt-2 max-w-[34ch] text-center text-[9px] font-semibold uppercase leading-relaxed tracking-[0.12em] text-[var(--muted)]">
+              {SOCIETY.name} · Villa Owners Co Op Housing Services Society Ltd.
+            </p>
           </div>
 
           <ReceiptPaper>
             <div className="px-6 pb-6 pt-7">
               <div className="text-center">
-                <p className="mx-auto max-w-[32ch] font-mono text-[9.5px] uppercase leading-relaxed tracking-[0.16em] text-[var(--muted)]">
+                <Logo className="mx-auto h-[52px] w-[152px]" priority />
+                <p className="mx-auto mt-2 max-w-[32ch] font-mono text-[9px] uppercase leading-relaxed tracking-[0.14em] text-[var(--muted)]">
                   {SOCIETY.legalName}
                 </p>
                 <h2 className="mt-1.5 text-[22px] font-bold tracking-tight text-[var(--ink)]">Member sign-in</h2>
@@ -114,8 +111,11 @@ export default function LoginPage() {
                 Your login is created by the society office and linked to your villa.
                 <br />
                 Write to{" "}
-                <a className="font-medium text-[var(--brand)] hover:underline" href="mailto:pshreyash50@gmail.com">
-                  pshreyash50@gmail.com
+                <a
+                  className="font-medium text-[var(--brand)] hover:underline"
+                  href={`mailto:${SOCIETY.supportEmail}`}
+                >
+                  {SOCIETY.supportEmail}
                 </a>{" "}
                 for access.
               </p>
@@ -141,7 +141,7 @@ export default function LoginPage() {
 
           <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-[var(--muted)]">
             <CheckCircle2 className="size-3" />
-            This is a receipt-style portal — no payment is taken here.
+            Payments are processed securely by Razorpay · receipts are issued instantly.
           </p>
 
           <p className="mx-auto mt-4 max-w-[42ch] text-center text-[10.5px] leading-relaxed text-[var(--muted)]">

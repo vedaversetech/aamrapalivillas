@@ -38,6 +38,7 @@ function shell(title: string, body: string) {
   return `<!doctype html><html><body style="margin:0;background:#f6f4ee;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#14211b">
   <div style="max-width:560px;margin:0 auto;background:#fffdf8;border:1px solid #e3ddd0;border-radius:18px;overflow:hidden">
     <div style="padding:22px 24px;border-bottom:1px dashed #d2c9b8">
+      <img src="${SOCIETY.url}/logo-light.png" alt="${SOCIETY.name}" width="150" height="52" style="display:block;width:150px;height:auto;margin:0 0 12px" />
       <p style="margin:0;font-size:9px;line-height:1.5;letter-spacing:.14em;text-transform:uppercase;color:#64766c">${SOCIETY.legalName}</p>
       <h1 style="margin:6px 0 0;font-size:20px;letter-spacing:-.02em">${title}</h1>
     </div>
@@ -57,6 +58,7 @@ export function reminderEmail(opts: {
   upiId: string;
   portalUrl: string;
   reference?: string;
+  windowOpen?: boolean;
 }) {
   const list = opts.months.map((month) => `<li>${month}</li>`).join("");
   return {
@@ -97,6 +99,45 @@ export function receiptEmail(opts: {
        </table>
        <p><a href="${opts.receiptUrl}" style="display:inline-block;background:#0d7a4b;color:#fff;padding:11px 18px;border-radius:10px;text-decoration:none;font-weight:600">View receipt</a></p>
        <p style="color:#64766c;font-size:12px">Verification usually happens within a day. You can follow the status in My payments.</p>`,
+    ),
+  };
+}
+
+export function passwordResetEmail(opts: { ownerName: string; resetUrl: string }) {
+  return {
+    subject: `Reset your ${SOCIETY.name} portal password`,
+    html: shell(
+      "Reset your password",
+      `<p>Dear ${opts.ownerName},</p>
+       <p>We received a request to reset the password for your portal account. This link works once and expires in one hour.</p>
+       <p style="margin:20px 0"><a href="${opts.resetUrl}" style="display:inline-block;background:#0d7a4b;color:#fff;padding:11px 18px;border-radius:10px;text-decoration:none;font-weight:600">Choose a new password</a></p>
+       <p style="color:#64766c;font-size:12px">If you did not ask for this, you can ignore the email — your current password keeps working.</p>`,
+    ),
+  };
+}
+
+export function paymentReceiptEmail(opts: {
+  ownerName: string;
+  villa: string;
+  amount: number;
+  periods: string;
+  reference: string;
+  paymentId: string;
+  receiptUrl: string;
+}) {
+  return {
+    subject: `${opts.reference} · ₹${opts.amount.toLocaleString("en-IN")} received`,
+    html: shell(
+      "Payment successful",
+      `<p>Dear ${opts.ownerName},</p>
+       <p>Your payment for <strong>Villa ${opts.villa}</strong> was received and verified automatically by Razorpay.</p>
+       <table style="width:100%;font-size:13px;margin:14px 0;border-collapse:collapse">
+         <tr><td style="padding:6px 0;color:#64766c">Period</td><td style="text-align:right">${opts.periods}</td></tr>
+         <tr><td style="padding:6px 0;color:#64766c">Reference</td><td style="text-align:right;font-family:ui-monospace,monospace">${opts.reference}</td></tr>
+         <tr><td style="padding:6px 0;color:#64766c">Payment ID</td><td style="text-align:right;font-family:ui-monospace,monospace">${opts.paymentId}</td></tr>
+         <tr><td style="padding:6px 0;color:#64766c">Amount</td><td style="text-align:right;font-weight:700">₹${opts.amount.toLocaleString("en-IN")}</td></tr>
+       </table>
+       <p><a href="${opts.receiptUrl}" style="display:inline-block;background:#0d7a4b;color:#fff;padding:11px 18px;border-radius:10px;text-decoration:none;font-weight:600">View receipt</a></p>`,
     ),
   };
 }

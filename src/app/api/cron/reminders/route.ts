@@ -1,77 +1,76 @@
 import { NextResponse } from "next/server";
-import { adminConfigured, adminDb } from "@/lib/firebase-admin";
-import { sendMail, reminderEmail } from "@/lib/email";
-import { MONTHS_SHORT } from "@/lib/config";
+import { mysqlConfigured } from "@/lib/server/db";
+import { getSettings, listPayments, listUsers } from "@/lib/server/store";
 import { paymentCode } from "@/lib/format";
+import { reminderEmail, sendMail } from "@/lib/email";
+import { MONTHS_SHORT } from "@/lib/config";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const DEFAULT_AMOUNT = 1200;
-
+/**
+ * Daily reminder job. On Hostinger, add a cron job in hPanel:
+ *   curl -s -H "Authorization: Bearer $CRON_SECRET" https://aamrapalivillas.org.in/api/cron/reminders
+ * (or keep the Vercel cron in vercel.json).
+ */
 export async function GET(request: Request) {
+  if (!mysqlConfigured()) {
+    return NextResponse.json({ ok: false, error: "Database not configured." }, { status: 503 });
+  }
   const secret = process.env.CRON_SECRET;
-  const header = request.headers.get("authorization");
-  if (secret && header !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (!adminConfigured()) {
-    return NextResponse.json({ ok: false, reason: "firebase-admin not configured" }, { status: 501 });
-  }
-
-  const now = new Date();
-  const ist = new Date(now.getTime() + 330 * 60 * 1000 + now.getTimezoneOffset() * 60000);
-  const year = ist.getUTCFullYear();
-  const month = ist.getUTCMonth() + 1;
-
-  const db = adminDb();
-  const [settingsSnap, paymentsSnap, usersSnap] = await Promise.all([
-    db.doc("settings/society").get(),
-    db.collection("payments").where("status", "==", "verified").get(),
-    db.collection("users").where("active", "==", true).get(),
-  ]);
-
-  const settings = settingsSnap.data() ?? {};
-  const amount = Number(settings.monthlyAmount ?? DEFAULT_AMOUNT);
-  const dueWindowTo = Number(settings.dueWindowTo ?? 10);
-  const upiId = String(settings.upiId ?? "amrapali.resicom@upi");
-  const reminderEnabled = settings.reminderEmails !== false;
-  const portalUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://amrapali-portal.vercel.app";
-
-  if (!reminderEnabled) {
-    return NextResponse.json({ ok: true, skipped: "reminders disabled" });
-  }
-
-  const paid = new Set<string>();
-  for (const doc of paymentsSnap.docs) {
-    const data = doc.data();
-    const periods = Array.isArray(data.periods) ? data.periods : [];
-    if (periods.some((p: { year: number; month: number }) => p.year === year && p.month === month)) {
-      paid.add(String(data.villa));
+  if (secret) {
+    const header = request.headers.get("authorization") ?? "";
+    const url = new URL(request.url);
+    const provided = header.replace(/^Bearer\s+/i, "") || url.searchParams.get("secret") || "";
+    if (provided !== secret) {
+      return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
     }
   }
 
+  const settings = await getSettings();
+  if (!settings.reminderEmails) {
+    return NextResponse.json({ ok: true, skipped: "reminders disabled" });
+  }
+
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const withinWindow = now.getDate() >= settings.dueWindowFrom;
+
+  const payments = await listPayments();
+  const paid = new Set(
+    payments
+      .filter(
+        (payment) =>
+          payment.status === "verified" &&
+          payment.periods.some((period) => period.year === year && period.month === month),
+      )
+      .map((payment) => payment.villa),
+  );
+
+  const users = await listUsers();
   let sent = 0;
   let failed = 0;
-  for (const doc of usersSnap.docs) {
-    const user = doc.data();
-    const villa = String(user.villa ?? "");
-    const email = String(user.email ?? "");
-    if (!villa || !email || paid.has(villa)) continue;
+
+  for (const user of users) {
+    if (!user.active || !user.email) continue;
+    if (paid.has(user.villa)) continue;
 
     const mail = reminderEmail({
-      ownerName: String(user.ownerName ?? "Owner"),
-      villa,
+      ownerName: user.ownerName,
+      villa: user.villa,
       months: [`${MONTHS_SHORT[month - 1]} ${year}`],
-      reference: paymentCode(villa, [{ year, month }]),
-      amount,
-      dueWindowTo,
-      upiId,
-      portalUrl,
+      reference: paymentCode(user.villa, [{ year, month }], settings.referencePrefix ?? "T"),
+      amount: settings.monthlyAmount + (user.extraVehicles ?? 0) * settings.parkingFee,
+      dueWindowTo: settings.dueWindowTo,
+      upiId: settings.upiId,
+      portalUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
+      windowOpen: withinWindow,
     });
-    const result = await sendMail({ to: email, ...mail });
-    if (result.skipped || result.ok) sent++;
-    else failed++;
+    const result = await sendMail({ to: user.email, ...mail });
+    if (result.skipped || result.ok) sent += 1;
+    else failed += 1;
   }
 
   return NextResponse.json({

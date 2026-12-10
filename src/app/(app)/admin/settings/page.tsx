@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, Switch } from "@/components/ui/ove
 import { DEMO_MODE } from "@/lib/config";
 import { formatDate } from "@/lib/format";
 import { settingsSchema, zodErrors } from "@/lib/validation";
-import { paymentCode } from "@/lib/format";
+import { inr, paymentCode } from "@/lib/format";
 
 export default function AdminSettingsPage() {
   const { user, backend } = useAuth();
@@ -110,6 +110,24 @@ export default function AdminSettingsPage() {
                 }}
               />
             </Field>
+            <Field
+              label="Extra four-wheeler charge (per month)"
+              error={errors.parkingFee}
+              hint="First four-wheeler is free; each extra one adds this to the villa's bill"
+            >
+              <Input
+                type="number"
+                min={0}
+                max={20000}
+                disabled={!isAdmin}
+                value={form.parkingFee ?? 0}
+                onChange={(e) => {
+                  setDirty(true);
+                  setForm({ ...form, parkingFee: Number(e.target.value) });
+                }}
+                className="font-mono"
+              />
+            </Field>
             <Field label="Dues window ends" error={errors.dueWindowTo} hint="Reminders go out after this day">
               <Input
                 type="number"
@@ -187,11 +205,12 @@ export default function AdminSettingsPage() {
             </Field>
             <div className="rounded-xl bg-[var(--surface-2)] p-3 text-[11.5px] leading-relaxed text-[var(--muted)]">
               <p className="flex items-center gap-1.5 font-medium text-[var(--ink)]">
-                <Building2 className="size-3.5" /> About automatic confirmation
+                <Building2 className="size-3.5" /> Online payments
               </p>
               <p className="mt-1">
-                A UPI deep link can start the payment but cannot confirm it. To mark payments verified without a human,
-                connect a payment gateway (Razorpay / Cashfree) — the webhook endpoint is already wired for that upgrade.
+                Razorpay is connected: when a villa pays by UPI, card or net banking, the months are marked paid the
+                moment Razorpay confirms — no manual verification and no screenshots. The UPI ID above is kept as a
+                fallback for reminder emails.
               </p>
             </div>
           </div>
@@ -251,6 +270,7 @@ export default function AdminSettingsPage() {
             <Row label="UPI ID" value={form.upiId} />
             <Row label="Payment reference" value={referencePreview(form.referencePrefix ?? "T")} />
             <Row label="Dues window" value={`${form.dueWindowFrom} – ${form.dueWindowTo}`} />
+            <Row label="Parking (per extra vehicle)" value={inr(form.parkingFee ?? 0)} />
             <Row label="Reminders" value={form.reminderEmails ? "On" : "Off"} />
           </div>
           <div className="mt-4 flex gap-2">

@@ -1,0 +1,119 @@
+-- Aamrapali Resi-Com maintenance portal — MySQL schema
+-- Hostinger: hPanel → Databases → phpMyAdmin → SQL tab → paste & run.
+--
+-- Generated from src/lib/server/schema.ts — edit that file, then run
+-- `npm run db:schema` to refresh this copy.
+
+CREATE TABLE IF NOT EXISTS villas (
+     villa VARCHAR(8) NOT NULL PRIMARY KEY,
+     owner_name VARCHAR(120) NOT NULL DEFAULT '',
+     extra_vehicles TINYINT UNSIGNED NOT NULL DEFAULT 0,
+     vehicles JSON NULL,
+     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS users (
+     id CHAR(36) NOT NULL PRIMARY KEY,
+     villa VARCHAR(8) NOT NULL,
+     owner_name VARCHAR(120) NOT NULL DEFAULT '',
+     email VARCHAR(190) NOT NULL,
+     mobiles JSON NULL,
+     role ENUM('owner','coordinator','manager','admin') NOT NULL DEFAULT 'owner',
+     active TINYINT(1) NOT NULL DEFAULT 1,
+     password_hash VARCHAR(255) NOT NULL,
+     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+     last_login_at DATETIME NULL,
+     UNIQUE KEY uniq_users_email (email),
+     KEY idx_users_villa (villa)
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS sessions (
+     token CHAR(64) NOT NULL PRIMARY KEY,
+     user_id CHAR(36) NOT NULL,
+     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+     expires_at DATETIME NOT NULL,
+     KEY idx_sessions_user (user_id)
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS password_resets (
+     token CHAR(64) NOT NULL PRIMARY KEY,
+     user_id CHAR(36) NOT NULL,
+     expires_at DATETIME NOT NULL,
+     used TINYINT(1) NOT NULL DEFAULT 0,
+     KEY idx_resets_user (user_id)
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS payments (
+     id CHAR(36) NOT NULL PRIMARY KEY,
+     villa VARCHAR(8) NOT NULL,
+     owner_name VARCHAR(120) NOT NULL DEFAULT '',
+     email VARCHAR(190) NOT NULL DEFAULT '',
+     kind ENUM('maintenance','drive') NOT NULL DEFAULT 'maintenance',
+     drive_id VARCHAR(64) NULL,
+     periods JSON NOT NULL,
+     amount DECIMAL(10,2) NOT NULL DEFAULT 0,
+     paid_on DATE NOT NULL,
+     mode ENUM('UPI','IMPS','NEFT','RTGS','Cheque','Cash') NOT NULL DEFAULT 'UPI',
+     tid VARCHAR(64) NOT NULL DEFAULT '',
+     proof_url VARCHAR(255) NULL,
+     proof_path VARCHAR(255) NULL,
+     status ENUM('pending','verified','rejected') NOT NULL DEFAULT 'pending',
+     note TEXT NULL,
+     reject_reason VARCHAR(255) NULL,
+     reviewed_by VARCHAR(120) NULL,
+     reviewed_at DATETIME NULL,
+     source ENUM('portal','migration','admin','gateway') NOT NULL DEFAULT 'portal',
+     gateway_order_id VARCHAR(64) NULL,
+     gateway_payment_id VARCHAR(64) NULL,
+     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+     UNIQUE KEY uniq_payments_tid (tid),
+     KEY idx_payments_villa (villa),
+     KEY idx_payments_status (status),
+     KEY idx_payments_paid_on (paid_on)
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS drives (
+     id CHAR(36) NOT NULL PRIMARY KEY,
+     title VARCHAR(160) NOT NULL,
+     description TEXT NULL,
+     kind ENUM('festival','special') NOT NULL DEFAULT 'festival',
+     amount DECIMAL(10,2) NOT NULL DEFAULT 0,
+     flexible_amount TINYINT(1) NOT NULL DEFAULT 0,
+     due_date DATE NOT NULL,
+     emoji VARCHAR(16) NOT NULL DEFAULT '🎉',
+     active TINYINT(1) NOT NULL DEFAULT 1,
+     created_by VARCHAR(120) NOT NULL DEFAULT '',
+     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS reports (
+     id CHAR(36) NOT NULL PRIMARY KEY,
+     code VARCHAR(16) NOT NULL,
+     villa VARCHAR(8) NOT NULL,
+     user_id CHAR(36) NOT NULL,
+     user_name VARCHAR(120) NOT NULL DEFAULT '',
+     category ENUM('bug','payment','suggestion','other') NOT NULL DEFAULT 'bug',
+     message TEXT NOT NULL,
+     page VARCHAR(190) NOT NULL DEFAULT '',
+     status ENUM('open','in_progress','resolved') NOT NULL DEFAULT 'open',
+     snapshot MEDIUMTEXT NULL,
+     context JSON NULL,
+     replies JSON NULL,
+     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+     UNIQUE KEY uniq_reports_code (code),
+     KEY idx_reports_user (user_id)
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS audit (
+     id CHAR(36) NOT NULL PRIMARY KEY,
+     at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+     actor_id CHAR(36) NOT NULL DEFAULT '',
+     actor_name VARCHAR(120) NOT NULL DEFAULT '',
+     action VARCHAR(64) NOT NULL,
+     target VARCHAR(190) NOT NULL DEFAULT '',
+     meta TEXT NULL,
+     KEY idx_audit_at (at)
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS settings (
+     id TINYINT NOT NULL PRIMARY KEY,
+     data JSON NOT NULL,
+     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS meta (
+     k VARCHAR(64) NOT NULL PRIMARY KEY,
+     v VARCHAR(255) NOT NULL
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT IGNORE INTO meta (k, v) VALUES ('revision', '1');

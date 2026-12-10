@@ -3,7 +3,7 @@
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { CircleCheck, PencilLine, Search, UserRound, Wallet } from "lucide-react";
+import { Car, CircleCheck, PencilLine, Search, UserRound, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { useData } from "@/components/providers/data-provider";
 import { PaymentRow } from "@/components/app/payment-row";
@@ -27,13 +27,15 @@ export default function AdminVillasPage() {
 }
 
 function VillasAdmin() {
-  const { payments, users, settings, loading, updateUserRecord } = useData();
+  const { payments, users, settings, loading, updateUserRecord, updateVilla } = useData();
   const params = useSearchParams();
   const [search, setSearch] = useState("");
   const [activeVilla, setActiveVilla] = useState<string | null>(params.get("villa"));
   const [renaming, setRenaming] = useState<{ villa: string; name: string } | null>(null);
   const [newName, setNewName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [parking, setParking] = useState<{ villa: string; extra: number } | null>(null);
+  const [parkingSaving, setParkingSaving] = useState(false);
 
   const rollups = useMemo(
     () => villaRollups(payments, villas, settings.monthlyAmount),
@@ -110,6 +112,7 @@ function VillasAdmin() {
                   <th className="px-4 py-3 font-medium">Owner</th>
                   <th className="px-4 py-3 font-medium">Coverage</th>
                   <th className="px-4 py-3 font-medium">Last payment</th>
+                  <th className="px-4 py-3 font-medium">Parking</th>
                   <th className="px-4 py-3 text-right font-medium">Dues</th>
                   <th className="px-4 py-3" />
                 </tr>
@@ -140,6 +143,23 @@ function VillasAdmin() {
                       </td>
                       <td className="px-4 py-3 text-[12px] text-[var(--muted)]">
                         {row.lastPaidOn ? formatDate(row.lastPaidOn) : "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <button
+                          onClick={() => setParking({ villa: row.villa, extra: users.find((u) => u.villa === row.villa)?.extraVehicles ?? 0 })}
+                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11.5px] text-[var(--muted)] hover:bg-[var(--surface-2)]"
+                          title="Set extra four-wheelers"
+                        >
+                          <Car className="size-3.5" />
+                          {(() => {
+                            const extra = users.find((u) => u.villa === row.villa)?.extraVehicles ?? 0;
+                            return extra > 0 ? (
+                              <span className="font-semibold text-[var(--gold-strong)]">+{extra}</span>
+                            ) : (
+                              <span>1</span>
+                            );
+                          })()}
+                        </button>
                       </td>
                       <td className="px-4 py-3 text-right">
                         {row.dueAmount ? (
@@ -273,6 +293,65 @@ function VillasAdmin() {
           </div>
         )}
       </Sheet>
+
+      <Dialog open={!!parking} onOpenChange={(open) => !open && setParking(null)}>
+        <DialogContent size="sm">
+          <DialogHeader
+            title={parking ? `Parking · Villa ${parking.villa}` : "Parking"}
+            description={`Every villa may park one four-wheeler free. Each extra one adds ${inr(settings.parkingFee)} to the monthly bill.`}
+          />
+          <div className="grid grid-cols-3 gap-2">
+            {[0, 1, 2, 3].map((count) => (
+              <button
+                key={count}
+                onClick={() => setParking((prev) => (prev ? { ...prev, extra: count } : prev))}
+                className={cn(
+                  "rounded-xl border px-2 py-3 text-[12.5px] font-semibold transition",
+                  parking?.extra === count
+                    ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-strong)]"
+                    : "border-[var(--border)] text-[var(--ink-soft)] hover:bg-[var(--surface-2)]",
+                )}
+              >
+                {count === 0 ? "1 only" : `+${count} extra`}
+                <span className="mt-0.5 block font-mono text-[10.5px] font-normal text-[var(--muted)]">
+                  {count === 0 ? "no charge" : `+${inr(count * settings.parkingFee)}/mo`}
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 rounded-lg bg-[var(--surface-2)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--muted)]">
+            This changes the amount this villa pays online from the next payment. Historical receipts are untouched.
+          </p>
+          <div className="mt-4 flex gap-2">
+            <Button variant="secondary" full onClick={() => setParking(null)}>
+              Cancel
+            </Button>
+            <Button
+              full
+              loading={parkingSaving}
+              onClick={async () => {
+                if (!parking) return;
+                setParkingSaving(true);
+                try {
+                  await updateVilla(parking.villa, { extraVehicles: parking.extra });
+                  toast.success(
+                    parking.extra === 0
+                      ? `Villa ${parking.villa} billed for the free four-wheeler only.`
+                      : `Villa ${parking.villa} now pays ${inr(parking.extra * settings.parkingFee)}/month for parking.`,
+                  );
+                  setParking(null);
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "Could not save the parking setting.");
+                } finally {
+                  setParkingSaving(false);
+                }
+              }}
+            >
+              Save parking
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!renaming} onOpenChange={(open) => !open && setRenaming(null)}>
         <DialogContent size="sm">

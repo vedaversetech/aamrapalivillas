@@ -239,3 +239,8 @@
   .no-print { display: none !important; }
   body { background: #fff; }
 }
+
+/* Real duo-tone logo: the light artwork on paper, the light-ink artwork on night paper. */
+.logo-on-dark { display: none; }
+[data-theme="dark"] .logo-on-light { display: none; }
+[data-theme="dark"] .logo-on-dark { display: block; }

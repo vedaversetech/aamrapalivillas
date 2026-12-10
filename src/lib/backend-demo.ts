@@ -390,6 +390,23 @@ export const demoBackend: Backend = {
     return user;
   },
 
+  async updateVilla(villa, patch) {
+    await delay(220);
+    const db = await getDb();
+    const user = db.users.find((u) => u.villa === villa);
+    if (!user) throw new AppError("not_found", "Villa not found.");
+    if (patch.ownerName !== undefined) user.ownerName = patch.ownerName;
+    if (patch.extraVehicles !== undefined) user.extraVehicles = Math.max(0, Math.min(9, patch.extraVehicles));
+    if (patch.vehicles !== undefined) user.vehicles = patch.vehicles;
+    persist();
+    return {
+      villa: user.villa,
+      ownerName: user.ownerName,
+      extraVehicles: user.extraVehicles ?? 0,
+      vehicles: user.vehicles ?? [],
+    };
+  },
+
   async updateProfile(id, patch) {
     await delay(350);
     const db = await getDb();

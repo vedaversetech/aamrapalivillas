@@ -26,7 +26,7 @@ export interface PaymentInput {
 }
 
 export interface Backend {
-  mode: "demo" | "firebase";
+  mode: "demo" | "firebase" | "mysql";
 
   signIn(identifier: string, password: string): Promise<User>;
   signOut(): Promise<void>;
@@ -41,6 +41,13 @@ export interface Backend {
   findUserByIdentifier(identifier: string): Promise<User | null>;
   saveUser(user: User): Promise<User>;
   updateProfile(id: string, patch: Pick<User, "email" | "mobiles">): Promise<User>;
+  /** Parking: how many extra four-wheelers this villa keeps (0 = only the free one). */
+  updateVilla(villa: string, patch: { ownerName?: string; extraVehicles?: number; vehicles?: string[] }): Promise<{
+    villa: string;
+    ownerName: string;
+    extraVehicles: number;
+    vehicles: string[];
+  }>;
 
   listPayments(): Promise<Payment[]>;
   createPayment(input: PaymentInput): Promise<Payment>;

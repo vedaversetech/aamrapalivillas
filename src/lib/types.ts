@@ -21,6 +21,10 @@ export interface User {
   mobiles: string[];
   role: Role;
   active: boolean;
+  /** Extra four-wheelers parked beyond the one the society allows free. */
+  extraVehicles?: number;
+  /** Optional registration numbers for the extra vehicles. */
+  vehicles?: string[];
   createdAt: string;
   lastLoginAt?: string;
   /** demo-mode only; never used with real Firebase auth */
@@ -117,4 +121,6 @@ export interface SocietySettings {
   supportEmail: string;
   /** Leading letter of the payment reference — "T" for Triplex villas. */
   referencePrefix: string;
+  /** Monthly charge for every four-wheeler parked beyond the first one. */
+  parkingFee: number;
 }

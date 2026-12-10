@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button, Field, Input } from "@/components/ui/primitives";
 import { ReceiptPaper } from "@/components/auth/receipt-paper";
+import { Logo } from "@/components/brand/logo";
 import { DEMO_MODE, SOCIETY } from "@/lib/config";
 import { emailSchema, zodErrors } from "@/lib/validation";
 
@@ -91,7 +92,8 @@ export default function ForgotPasswordPage() {
         <ReceiptPaper>
           <div className="px-6 pb-7 pt-7">
             <div className="text-center">
-              <p className="mx-auto max-w-[34ch] font-mono text-[9px] uppercase leading-relaxed tracking-[0.14em] text-[var(--muted)]">{SOCIETY.legalName}</p>
+              <Logo className="mx-auto h-[48px] w-[140px]" priority />
+              <p className="mx-auto mt-2 max-w-[34ch] font-mono text-[9px] uppercase leading-relaxed tracking-[0.14em] text-[var(--muted)]">{SOCIETY.legalName}</p>
               <h1 className="mt-1.5 text-[21px] font-bold tracking-tight text-[var(--ink)]">Reset your password</h1>
               <p className="mx-auto mt-1.5 max-w-[32ch] text-[12.5px] leading-relaxed text-[var(--muted)]">
                 Enter the email linked to your villa. We send a secure link — no OTP charges.

@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# runtime uploads (Hostinger keeps these on disk, not in git)
+/public/uploads/

@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./auth-provider";
 import type { PaymentInput } from "@/lib/backend";
-import { DEFAULT_SETTINGS, STAFF_ROLES } from "@/lib/config";
+import { DEFAULT_SETTINGS, MYSQL_MODE, STAFF_ROLES } from "@/lib/config";
 import { currentPeriod, driveProgress, summarize, yearGrid } from "@/lib/domain";
 import type { AuditEntry, Drive, IssueReport, Payment, SocietySettings, User } from "@/lib/types";
 
@@ -32,6 +32,10 @@ interface DataContextValue {
   replyReport: (id: string, message: string, status?: IssueReport["status"]) => Promise<void>;
   updateSettings: (patch: Partial<SocietySettings>) => Promise<void>;
   updateUserRecord: (user: User) => Promise<void>;
+  updateVilla: (
+    villa: string,
+    patch: { ownerName?: string; extraVehicles?: number; vehicles?: string[] },
+  ) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -91,6 +95,44 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     void refresh();
   }, [refresh]);
 
+  /**
+   * Live updates: every mutation on the server bumps a revision counter. This
+   * long-poll watches it and re-fetches, so a payment verified by the office
+   * appears on the owner's phone within a second — no refresh needed.
+   */
+  useEffect(() => {
+    if (!MYSQL_MODE || !user) return;
+    let cancelled = false;
+    let since = 0;
+
+    const loop = async () => {
+      while (!cancelled) {
+        try {
+          const response = await fetch(`/api/live?since=${since}`, { cache: "no-store", credentials: "same-origin" });
+          if (cancelled) return;
+          if (!response.ok) {
+            await new Promise((resolve) => setTimeout(resolve, 5000));
+            continue;
+          }
+          const json = (await response.json()) as { revision?: number };
+          const revision = Number(json.revision ?? 0);
+          if (revision > since) {
+            const first = since === 0;
+            since = revision;
+            if (!first) await refresh();
+          }
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+        }
+      }
+    };
+
+    void loop();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, refresh]);
+
   const myPayments = useMemo(() => {
     if (!user) return [];
     return payments
@@ -119,6 +161,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const logAudit = useCallback(
     async (action: string, target: string, meta?: string) => {
       if (!backend || !user) return;
+      // With MySQL the server writes the audit row inside the same transaction
+      // as the change, so the client must not duplicate it.
+      if (MYSQL_MODE) return;
       await backend.logAudit({ actorId: user.id, actorName: user.ownerName, action, target, meta });
       setAudit((prev) => [
         { id: `${Date.now()}`, at: new Date().toISOString(), actorId: user.id, actorName: user.ownerName, action, target, meta },
@@ -248,6 +293,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [backend, logAudit],
   );
 
+  const updateVilla = useCallback(
+    async (villa: string, patch: { ownerName?: string; extraVehicles?: number; vehicles?: string[] }) => {
+      if (!backend) return;
+      const saved = await backend.updateVilla(villa, patch);
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.villa === villa
+            ? { ...u, ownerName: saved.ownerName, extraVehicles: saved.extraVehicles, vehicles: saved.vehicles }
+            : u,
+        ),
+      );
+      await refresh();
+      await logAudit(
+        "villa.updated",
+        villa,
+        patch.extraVehicles !== undefined ? `extra four-wheelers: ${saved.extraVehicles}` : undefined,
+      );
+    },
+    [backend, refresh, logAudit],
+  );
+
   const updateUserRecord = useCallback(
     async (record: User) => {
       if (!backend) return;
@@ -283,6 +349,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     replyReport,
     updateSettings,
     updateUserRecord,
+    updateVilla,
   };
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

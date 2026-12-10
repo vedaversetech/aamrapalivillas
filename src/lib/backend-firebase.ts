@@ -244,6 +244,26 @@ export const firebaseBackend: Backend = {
     return user;
   },
 
+  async updateVilla(villa, patch) {
+    const db = ctx().db;
+    const snapshot = await getDocs(query(collection(db, "users"), where("villa", "==", villa)));
+    const doc = snapshot.docs[0];
+    if (!doc) throw new AppError("not_found", "Villa not found.");
+    const data = doc.data();
+    await updateDoc(doc.ref, {
+      ownerName: patch.ownerName ?? data.ownerName,
+      extraVehicles: Math.max(0, Math.min(9, patch.extraVehicles ?? data.extraVehicles ?? 0)),
+      vehicles: patch.vehicles ?? data.vehicles ?? [],
+    });
+    const fresh = await getDoc(doc.ref);
+    return {
+      villa,
+      ownerName: String(fresh.data()?.ownerName ?? ""),
+      extraVehicles: Number(fresh.data()?.extraVehicles ?? 0),
+      vehicles: (fresh.data()?.vehicles as string[]) ?? [],
+    };
+  },
+
   async updateProfile(id, patch) {
     const { auth, db } = ctx();
     if (patch.mobiles.length > MAX_MOBILES) throw new AppError("mobiles", `Up to ${MAX_MOBILES} mobile numbers allowed.`);

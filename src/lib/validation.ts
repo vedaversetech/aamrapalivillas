@@ -79,6 +79,7 @@ export const settingsSchema = z.object({
     .max(4, "Keep the prefix short")
     .regex(/^[A-Za-z]{1,4}$/, "Use 1–4 letters, e.g. T")
     .default("T"),
+  parkingFee: z.number().int().min(0, "Parking charge cannot be negative").max(20000).default(500),
 });
 
 export type FieldErrors = Record<string, string>;

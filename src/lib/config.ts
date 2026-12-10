@@ -11,6 +11,8 @@ export const SOCIETY = {
   /** Production site (set NEXT_PUBLIC_APP_URL to override in other environments). */
   url: process.env.NEXT_PUBLIC_APP_URL || "https://aamrapalivillas.org.in",
   domain: "aamrapalivillas.org.in",
+  /** Single contact point for account requests, receipts and reminders. */
+  supportEmail: "aamrapalivilla@gmail.com",
 };
 
 export const DEFAULT_SETTINGS: SocietySettings = {
@@ -21,9 +23,14 @@ export const DEFAULT_SETTINGS: SocietySettings = {
   dueWindowFrom: 1,
   dueWindowTo: 10,
   reminderEmails: true,
-  supportEmail: "pshreyash50@gmail.com",
+  supportEmail: SOCIETY.supportEmail,
   referencePrefix: "T",
+  parkingFee: 500,
 };
+
+/** Every villa may park one four-wheeler free; extra ones are billed monthly. */
+export const INCLUDED_VEHICLES = 1;
+export const MAX_EXTRA_VEHICLES = 4;
 
 export const MONTHS = [
   "January",
@@ -70,7 +77,16 @@ export const STAFF_ROLES: string[] = ["admin", "manager", "coordinator"];
 /** How many mobile numbers one account can hold (login works with any of them). */
 export const MAX_MOBILES = 5;
 
-export const DEMO_MODE = process.env.NEXT_PUBLIC_DATA_MODE !== "firebase";
+export type DataMode = "demo" | "firebase" | "mysql";
+
+const requestedMode = (process.env.NEXT_PUBLIC_DATA_MODE ?? "demo").toLowerCase();
+
+/** "demo" seeds your real history in the browser; "mysql" is the live Hostinger DB. */
+export const DATA_MODE: DataMode =
+  requestedMode === "mysql" || requestedMode === "firebase" ? (requestedMode as DataMode) : "demo";
+
+export const DEMO_MODE = DATA_MODE === "demo";
+export const MYSQL_MODE = DATA_MODE === "mysql";
 
 export const DEMO_LOGIN = {
   admin: { email: "admin@amrapali.local", password: "amrapali@2026" },

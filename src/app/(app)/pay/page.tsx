@@ -11,11 +11,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  CreditCard,
   Loader2,
+  Lock,
   QrCode,
   ScanLine,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   Upload,
   X,
 } from "lucide-react";
@@ -35,6 +38,8 @@ import {
 } from "@/components/ui/primitives";
 import { Dialog, DialogContent, DialogHeader, NativeSelect } from "@/components/ui/overlays";
 import { DEFAULT_SETTINGS, PAYMENT_MODES } from "@/lib/config";
+import { billFor } from "@/lib/billing";
+import { loadRazorpayCheckout } from "@/lib/razorpay-checkout";
 import { formatDate, inr, monthKey, paymentCode, periodLabel, todayISO, villaSlug } from "@/lib/format";
 import { yearGrid } from "@/lib/domain";
 import { compressImage, fileToDataUrl } from "@/lib/image";
@@ -98,6 +103,8 @@ function PayFlow() {
   const [success, setSuccess] = useState<Payment | null>(null);
   const [qr, setQr] = useState<string>("");
   const [dragging, setDragging] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [online, setOnline] = useState<{ enabled: boolean; loading: boolean }>({ enabled: false, loading: true });
   const fileRef = useRef<HTMLInputElement>(null);
 
   const cells = useMemo(
@@ -128,9 +135,30 @@ function PayFlow() {
     setYear(Number(keys[0].slice(0, 4)));
   }, [params]);
 
+  const bill = useMemo(
+    () => billFor(settings, user?.extraVehicles ?? 0, periods.length),
+    [settings, user?.extraVehicles, periods.length],
+  );
+
   useEffect(() => {
-    if (!amountTouched) setAmount(selected.length * rate);
-  }, [selected, rate, amountTouched]);
+    if (!amountTouched) setAmount(bill.total);
+  }, [bill.total, amountTouched]);
+
+  // Is online payment available? Ask the server once — no keys in the bundle.
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/razorpay/config", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((json) => {
+        if (alive) setOnline({ enabled: Boolean(json?.enabled), loading: false });
+      })
+      .catch(() => {
+        if (alive) setOnline({ enabled: false, loading: false });
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Office reference shown to the payer, e.g. "T 25 D 2026" or "T 25 JFMAMJJASOND 2026".
   const reference = useMemo(
@@ -257,21 +285,107 @@ function PayFlow() {
     }
   };
 
+  const payOnline = async () => {
+    if (!periods.length) {
+      toast.error("Select at least one month to pay.");
+      return;
+    }
+    setPaying(true);
+    try {
+      const response = await fetch("/api/razorpay/order", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ periods }),
+      });
+      const json = await response.json();
+      if (!response.ok || !json?.ok) throw new Error(json?.error ?? "Could not start the payment.");
+
+      const loaded = await loadRazorpayCheckout();
+      const RazorpayCheckout = window.Razorpay;
+      if (!loaded || !RazorpayCheckout) {
+        throw new Error("Could not load the payment window. Check your connection and retry.");
+      }
+
+      const order = json.data as {
+        orderId: string;
+        amount: number;
+        currency: string;
+        keyId: string;
+        reference: string;
+      };
+
+      const checkout = new RazorpayCheckout({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        order_id: order.orderId,
+        name: settings.societyName,
+        description: order.reference,
+        prefill: { name: user?.ownerName ?? "", email: user?.email ?? "", contact: user?.mobiles?.[0] ?? "" },
+        notes: { reference: order.reference },
+        theme: { color: "#0d7a4b" },
+        modal: {
+          ondismiss: () => {
+            setPaying(false);
+            toast.message("Payment cancelled. Nothing has been charged.");
+          },
+        },
+        handler: async (result: { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }) => {
+          try {
+            const verify = await fetch("/api/razorpay/verify", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                orderId: result.razorpay_order_id,
+                paymentId: result.razorpay_payment_id,
+                signature: result.razorpay_signature,
+                periods,
+              }),
+            });
+            const verified = await verify.json();
+            if (!verify.ok || !verified?.ok) throw new Error(verified?.error ?? "Could not confirm the payment.");
+            setSuccess(verified.data as Payment);
+            setSelected([]);
+            toast.success("Payment successful — your receipt is ready.");
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Payment was captured but the receipt failed. Contact the office.");
+          } finally {
+            setPaying(false);
+          }
+        },
+      });
+
+      checkout.on("payment.failed", (failure: { error?: { description?: string } }) => {
+        setPaying(false);
+        toast.error(failure?.error?.description ?? "The payment failed. No money was taken.");
+      });
+
+      checkout.open();
+    } catch (error) {
+      setPaying(false);
+      toast.error(error instanceof Error ? error.message : "Could not start the payment.");
+    }
+  };
+
   if (loading) return <PaySkeleton />;
 
   const currentYear = new Date().getFullYear();
   const years = [...new Set([2024, currentYear - 1, currentYear].filter((y) => y >= 2024))];
   const selectedCount = selected.length;
-  const suggested = selectedCount * rate;
+  const suggested = bill.total;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--muted)]">Villa {user?.villa}</p>
-          <h2 className="mt-1 text-[22px] font-bold tracking-tight text-[var(--ink)]">Record a maintenance payment</h2>
+          <h2 className="mt-1 text-[22px] font-bold tracking-tight text-[var(--ink)]">
+            {online.enabled ? "Pay maintenance" : "Record a maintenance payment"}
+          </h2>
           <p className="mt-1 max-w-[52ch] text-[13px] text-[var(--muted)]">
-            Paid by UPI, IMPS, NEFT or cheque? Select the months, attach the screenshot and we will keep the receipt.
+            {online.enabled
+              ? "Pick the months and pay with UPI, card or net banking. The portal records it and emails your receipt the moment Razorpay confirms."
+              : "Paid by UPI, IMPS, NEFT or cheque? Select the months, attach the screenshot and we will keep the receipt."}
           </p>
         </div>
         <Link href="/payments">
@@ -285,7 +399,11 @@ function PayFlow() {
         <div className="space-y-4">
           {/* Step 1 — months */}
           <Card className="p-5">
-            <StepTitle index={1} title="Choose the months" hint={`₹${rate} per month`} />
+            <StepTitle
+              index={1}
+              title="Choose the months"
+              hint={bill.parking > 0 ? `${inr(bill.perMonth)} / month` : `₹${rate} per month`}
+            />
             <div className="mt-4 flex items-center justify-between">
               <div className="flex items-center gap-1">
                 {years.map((y) => (
@@ -321,11 +439,49 @@ function PayFlow() {
                 Every month of {year} is already settled. Switch the year or open My payments for receipts.
               </p>
             )}
+            {bill.parking > 0 && (
+              <p className="mt-2 rounded-lg bg-[var(--gold-soft)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--gold-strong)]">
+                Includes {inr(bill.parking)}/month parking for {bill.extraVehicles} extra four-wheeler
+                {bill.extraVehicles > 1 ? "s" : ""} (the first one is free).
+              </p>
+            )}
             <p className="mt-3 flex items-center gap-1.5 text-[11.5px] text-[var(--muted)]">
               <ShieldCheck className="size-3.5" /> Months already paid are locked to avoid duplicate entries.
             </p>
           </Card>
 
+          {online.enabled ? (
+            <Card className="p-5">
+              <StepTitle index={2} title="Pay securely" hint="UPI · card · net banking" />
+              <div className="mt-4 rounded-xl border border-[var(--brand)]/25 bg-[var(--brand-soft)] p-4">
+                <p className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--brand-strong)]">
+                  <Sparkles className="size-4" /> Nothing else to fill in
+                </p>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--ink-soft)]">
+                  Razorpay takes the payment and tells the portal the moment it succeeds — your months are marked
+                  paid automatically, with a receipt and email. No screenshot, no UTR, no waiting for the office.
+                </p>
+                <ul className="mt-3 grid gap-1.5 text-[12px] text-[var(--ink-soft)] sm:grid-cols-2">
+                  {["UPI · cards · net banking", "Receipt emailed instantly", "Verified automatically", "Safe, PCI-DSS compliant"].map((item) => (
+                    <li key={item} className="flex items-center gap-1.5">
+                      <Check className="size-3.5 text-[var(--brand)]" /> {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="mt-3 space-y-1.5 rounded-xl border border-[var(--border)] p-3 text-[12.5px]">
+                <Row label="Months selected" value={String(bill.months)} />
+                <Row label="Maintenance" value={`${inr(bill.maintenance)} × ${bill.months}`} />
+                {bill.parking > 0 && <Row label="Extra vehicle parking" value={`${inr(bill.parking)} × ${bill.months}`} />}
+                <Divider className="my-1 border-dashed" />
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--muted)]">Payable now</span>
+                  <span className="font-mono text-[18px] font-bold text-[var(--ink)]">{inr(bill.total)}</span>
+                </div>
+              </div>
+            </Card>
+          ) : (
+            <>
           {/* Step 2 — transaction */}
           <Card className="p-5">
             <StepTitle index={2} title="Payment details" hint="Match these with your bank statement" />
@@ -481,6 +637,8 @@ function PayFlow() {
             </div>
             {errors.proof && <p className="mt-2 text-[12.5px] text-[var(--danger)]">{errors.proof}</p>}
           </Card>
+            </>
+          )}
         </div>
 
         {/* Receipt-style summary */}
@@ -506,8 +664,13 @@ function PayFlow() {
                 ) : (
                   periods.map((p) => (
                     <div key={monthKey(p)} className="flex items-center justify-between text-[12.5px]">
-                      <span className="text-[var(--muted)]">{periodLabel(p, false)}</span>
-                      <span className="font-mono text-[var(--ink)]">{inr(rate)}</span>
+                      <span className="text-[var(--muted)]">
+                        {periodLabel(p, false)}
+                        {bill.parking > 0 && (
+                          <span className="ml-1 text-[10.5px] text-[var(--gold-strong)]">+ {inr(bill.parking)} parking</span>
+                        )}
+                      </span>
+                      <span className="font-mono text-[var(--ink)]">{inr(bill.perMonth)}</span>
                     </div>
                   ))
                 )}
@@ -515,7 +678,9 @@ function PayFlow() {
               <Divider className="my-4 border-dashed" />
               <div className="flex items-end justify-between">
                 <span className="text-[12px] uppercase tracking-[0.12em] text-[var(--muted)]">Total</span>
-                <span className="font-mono text-[26px] font-bold leading-none text-[var(--ink)]">{inr(amount || 0)}</span>
+                <span className="font-mono text-[26px] font-bold leading-none text-[var(--ink)]">
+                  {inr(online.enabled ? bill.total : amount || 0)}
+                </span>
               </div>
               {amount !== suggested && selectedCount > 0 && (
                 <p className="mt-1 text-right text-[11px] text-[var(--muted)]">
@@ -524,6 +689,7 @@ function PayFlow() {
               )}
             </div>
 
+            {!online.enabled && (
             <div className="border-t border-dashed border-[var(--border-strong)] p-5">
               <p className="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--ink)]">
                 <QrCode className="size-4 text-[var(--brand)]" /> Pay by UPI
@@ -580,15 +746,30 @@ function PayFlow() {
                 </>
               )}
             </div>
+            )}
 
             <div className="border-t border-[var(--border)] p-4">
-              <Button full size="lg" loading={submitting} onClick={submit}>
-                {!submitting && <Check className="size-4" />} Submit payment record
-              </Button>
-              <p className="mt-2 text-center text-[11px] leading-relaxed text-[var(--muted)]">
-                Entry goes to the office for verification. A confirmation reaches
-                <span className="font-medium text-[var(--ink)]"> {user?.email}</span>.
-              </p>
+              {online.enabled ? (
+                <>
+                  <Button full size="lg" loading={paying} onClick={payOnline} disabled={!periods.length}>
+                    {!paying && <CreditCard className="size-4" />} Pay {inr(bill.total)} securely
+                  </Button>
+                  <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-[var(--muted)]">
+                    <Lock className="size-3" /> Razorpay · receipt emailed to
+                    <span className="font-medium text-[var(--ink)]">{user?.email}</span>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <Button full size="lg" loading={submitting} onClick={submit}>
+                    {!submitting && <Check className="size-4" />} Submit payment record
+                  </Button>
+                  <p className="mt-2 text-center text-[11px] leading-relaxed text-[var(--muted)]">
+                    Entry goes to the office for verification. A confirmation reaches
+                    <span className="font-medium text-[var(--ink)]"> {user?.email}</span>.
+                  </p>
+                </>
+              )}
             </div>
           </Card>
         </div>
@@ -598,11 +779,20 @@ function PayFlow() {
         <DialogContent size="sm">
           {success && (
             <>
-              <DialogHeader title="Payment recorded" description="Your entry is queued for verification by the society office." />
+              <DialogHeader
+                title={success.status === "verified" ? "Payment successful" : "Payment recorded"}
+                description={
+                  success.status === "verified"
+                    ? "Money received, months marked paid and your receipt is ready."
+                    : "Your entry is queued for verification by the society office."
+                }
+              />
               <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--receipt)] p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--muted)]">Receipt</span>
-                  <Badge tone="warn">In review</Badge>
+                  <Badge tone={success.status === "verified" ? "success" : "warn"}>
+                  {success.status === "verified" ? "Paid" : "In review"}
+                </Badge>
                 </div>
                 <p className="font-mono text-[22px] font-bold text-[var(--ink)]">{inr(success.amount)}</p>
                 <p className="mt-1 text-[12.5px] text-[var(--muted)]">

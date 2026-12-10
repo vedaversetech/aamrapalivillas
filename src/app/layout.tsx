@@ -28,7 +28,13 @@ export const metadata: Metadata = {
     "Pay, record and track monthly maintenance for Aamrapali Resi-Com Villa Owners Co Op Housing Services Society Ltd. Receipts, dues, festival drives and society updates in one place.",
   applicationName: SOCIETY.name,
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/logo.png", apple: "/logo.png" },
+  icons: {
+    icon: [
+      { url: "/logo-light.png", type: "image/png" },
+      { url: "/logo-dark.png", type: "image/png", media: "(prefers-color-scheme: dark)" },
+    ],
+    apple: "/logo-light.png",
+  },
   openGraph: {
     title: `${SOCIETY.legalName} · Maintenance Portal`,
     description: "Monthly maintenance payments, receipts and society collections for Aamrapali villa owners.",

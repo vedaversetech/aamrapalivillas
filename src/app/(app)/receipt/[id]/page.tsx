@@ -6,6 +6,7 @@ import { ArrowLeft, BadgeCheck, Clock3, Printer, XCircle } from "lucide-react";
 import { useData } from "@/components/providers/data-provider";
 import { Badge, Button } from "@/components/ui/primitives";
 import { Barcode } from "@/components/auth/receipt-paper";
+import { Logo } from "@/components/brand/logo";
 import { formatDate, inr, paymentCode, periodLabel } from "@/lib/format";
 import { amountInWords } from "@/lib/words";
 import { SOCIETY } from "@/lib/config";
@@ -50,7 +51,8 @@ export default function ReceiptPage() {
         <div className="border-b border-dashed border-[var(--border-strong)] p-6">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="max-w-[40ch] font-mono text-[9px] uppercase leading-relaxed tracking-[0.14em] text-[var(--muted)]">
+              <Logo className="h-[46px] w-[134px]" priority />
+              <p className="mt-1.5 max-w-[40ch] font-mono text-[9px] uppercase leading-relaxed tracking-[0.14em] text-[var(--muted)]">
                 {SOCIETY.legalName}
               </p>
               <h1 className="mt-1 text-[22px] font-bold tracking-tight text-[var(--ink)]">
