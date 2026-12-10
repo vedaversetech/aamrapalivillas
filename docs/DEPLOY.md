@@ -87,6 +87,11 @@ If you would rather run it on the server later, the same command works over SSH 
 | Application startup file | — (use the scripts below) |
 | Build command | `npm ci && npm run build` |
 | Start command | `npm start` |
+| Application startup file | `server.js` — only if the panel insists on one |
+
+`npm start` runs `server.js`, which boots the production server on the port the host assigns
+(`$PORT`) and listens on `0.0.0.0` so the reverse proxy can reach it. `npm run start:next`
+does the same thing through `next start` if you ever prefer it.
 
 `npm start` runs `next start -p ${PORT:-3000}`, so it binds to whatever `PORT` Hostinger assigns.
 
