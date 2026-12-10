@@ -20,6 +20,7 @@ import { PaymentRow } from "@/components/app/payment-row";
 import { Badge, Button, Card, CardHeader, EmptyState, Progress, Skeleton } from "@/components/ui/primitives";
 import { inr, relativeTime } from "@/lib/format";
 import { currentPeriod, lastMonthsSeries, villaRollups } from "@/lib/domain";
+import { rateForMonth } from "@/lib/billing";
 import villasData from "@/data/villas.json";
 import { MONTHS } from "@/lib/config";
 
@@ -30,8 +31,8 @@ export default function AdminOverviewPage() {
   const period = currentPeriod();
 
   const rollups = useMemo(
-    () => villaRollups(payments, villas, settings.monthlyAmount),
-    [payments, settings.monthlyAmount],
+    () => villaRollups(payments, villas, settings.monthlyAmount, undefined, (period) => rateForMonth(settings, period)),
+    [payments, settings],
   );
 
   const stats = useMemo(() => {

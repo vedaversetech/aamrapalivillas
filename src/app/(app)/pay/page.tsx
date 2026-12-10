@@ -37,8 +37,8 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { Dialog, DialogContent, DialogHeader, NativeSelect } from "@/components/ui/overlays";
-import { DEFAULT_SETTINGS, PAYMENT_MODES } from "@/lib/config";
-import { billFor } from "@/lib/billing";
+import { DEFAULT_SETTINGS, PAYMENT_MODES, defaultPaymentYears } from "@/lib/config";
+import { billForPeriods, rateForMonth } from "@/lib/billing";
 import { loadRazorpayCheckout } from "@/lib/razorpay-checkout";
 import { formatDate, inr, monthKey, paymentCode, periodLabel, todayISO, villaSlug } from "@/lib/format";
 import { yearGrid } from "@/lib/domain";
@@ -107,9 +107,20 @@ function PayFlow() {
   const [online, setOnline] = useState<{ enabled: boolean; loading: boolean }>({ enabled: false, loading: true });
   const fileRef = useRef<HTMLInputElement>(null);
 
+  /** Years the office has opened for payment (always includes next year). */
+  const payableYears = useMemo(() => {
+    const list = settings.paymentYears?.length ? settings.paymentYears : defaultPaymentYears();
+    return [...new Set(list)].sort((a, b) => a - b);
+  }, [settings.paymentYears]);
+
   const cells = useMemo(
-    () => yearGrid(myPayments, year, { monthlyAmount: rate }),
-    [myPayments, year, rate],
+    () =>
+      yearGrid(myPayments, year, {
+        monthlyAmount: rate,
+        allowFuture: true,
+        rateFor: (period) => rateForMonth(settings, period),
+      }),
+    [myPayments, year, rate, settings],
   );
 
   const periods = useMemo<Period[]>(
@@ -124,6 +135,10 @@ function PayFlow() {
   );
 
   useEffect(() => {
+    if (!payableYears.includes(year)) setYear(payableYears[payableYears.length - 1]);
+  }, [payableYears, year]);
+
+  useEffect(() => {
     const preset = params.get("periods");
     if (!preset) return;
     const keys = preset
@@ -136,8 +151,8 @@ function PayFlow() {
   }, [params]);
 
   const bill = useMemo(
-    () => billFor(settings, user?.extraVehicles ?? 0, periods.length),
-    [settings, user?.extraVehicles, periods.length],
+    () => billForPeriods(settings, user?.extraVehicles ?? 0, periods),
+    [settings, user?.extraVehicles, periods],
   );
 
   useEffect(() => {
@@ -190,9 +205,32 @@ function PayFlow() {
       .catch(() => setQr(""));
   }, [upiLink, amount]);
 
-  const toggle = useCallback((key: string) => {
-    setSelected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
-  }, []);
+  /**
+   * One payment = one year. Adding a month from another year would make the
+   * receipt ambiguous, so we ask the owner to finish this year first.
+   */
+  /**
+   * One payment = one year. Adding a month from another year would make the
+   * receipt ambiguous, so we ask the owner to finish this year first.
+   */
+  const toggle = useCallback(
+    (key: string) => {
+      if (selected.includes(key)) {
+        setSelected(selected.filter((value) => value !== key));
+        return;
+      }
+      const [nextYear] = key.split("-");
+      const otherYear = selected.find((value) => value.split("-")[0] !== nextYear);
+      if (otherYear) {
+        toast.error(
+          `Payments cover one year at a time. Clear ${otherYear.split("-")[0]} first, or pay for ${nextYear} separately.`,
+        );
+        return;
+      }
+      setSelected([...selected, key]);
+    },
+    [selected],
+  );
 
   const onFile = useCallback(
     async (file: File | undefined) => {
@@ -369,8 +407,7 @@ function PayFlow() {
 
   if (loading) return <PaySkeleton />;
 
-  const currentYear = new Date().getFullYear();
-  const years = [...new Set([2024, currentYear - 1, currentYear].filter((y) => y >= 2024))];
+  const years = payableYears;
   const selectedCount = selected.length;
   const suggested = bill.total;
 
@@ -402,7 +439,11 @@ function PayFlow() {
             <StepTitle
               index={1}
               title="Choose the months"
-              hint={bill.parking > 0 ? `${inr(bill.perMonth)} / month` : `${inr(rate)} per month`}
+              hint={
+                bill.parking > 0
+                  ? `${inr(bill.perMonth)} / month`
+                  : `${inr(rateForMonth(settings, { year, month: 12 }))} per month`
+              }
             />
             <div className="mt-4 flex items-center justify-between">
               <div className="flex items-center gap-1">
@@ -446,7 +487,8 @@ function PayFlow() {
               </p>
             )}
             <p className="mt-3 flex items-center gap-1.5 text-[11.5px] text-[var(--muted)]">
-              <ShieldCheck className="size-3.5" /> Months already paid are locked to avoid duplicate entries.
+              <ShieldCheck className="size-3.5" /> Months already paid are locked, and one payment covers a single
+              year.
             </p>
           </Card>
 
@@ -471,8 +513,13 @@ function PayFlow() {
               </div>
               <div className="mt-3 space-y-1.5 rounded-xl border border-[var(--border)] p-3 text-[12.5px]">
                 <Row label="Months selected" value={String(bill.months)} />
-                <Row label="Maintenance" value={`${inr(bill.maintenance)} × ${bill.months}`} />
+                <Row label="Maintenance" value={inr(bill.maintenanceTotal)} />
                 {bill.parking > 0 && <Row label="Extra vehicle parking" value={`${inr(bill.parking)} × ${bill.months}`} />}
+                {bill.months > 1 && bill.lines[0]?.maintenance !== bill.lines[bill.months - 1]?.maintenance && (
+                  <p className="text-[11px] leading-relaxed text-[var(--muted)]">
+                    These months span a rate change, so each one is charged at the rate that applied then.
+                  </p>
+                )}
                 <Divider className="my-1 border-dashed" />
                 <div className="flex items-center justify-between">
                   <span className="text-[var(--muted)]">Payable now</span>
@@ -662,15 +709,15 @@ function PayFlow() {
                 {periods.length === 0 ? (
                   <p className="text-[12.5px] text-[var(--muted)]">Select months to build the receipt.</p>
                 ) : (
-                  periods.map((p) => (
-                    <div key={monthKey(p)} className="flex items-center justify-between text-[12.5px]">
+                  bill.lines.map((line) => (
+                    <div key={monthKey(line)} className="flex items-center justify-between text-[12.5px]">
                       <span className="text-[var(--muted)]">
-                        {periodLabel(p, false)}
-                        {bill.parking > 0 && (
-                          <span className="ml-1 text-[10.5px] text-[var(--gold-strong)]">+ {inr(bill.parking)} parking</span>
+                        {periodLabel(line, false)}
+                        {line.parking > 0 && (
+                          <span className="ml-1 text-[10.5px] text-[var(--gold-strong)]">+ {inr(line.parking)} parking</span>
                         )}
                       </span>
-                      <span className="font-mono text-[var(--ink)]">{inr(bill.perMonth)}</span>
+                      <span className="font-mono text-[var(--ink)]">{inr(line.total)}</span>
                     </div>
                   ))
                 )}

@@ -110,6 +110,13 @@ export interface AuditEntry {
   meta?: string;
 }
 
+/** A monthly maintenance rate that applies from a given month onwards. */
+export interface RateEntry {
+  /** "YYYY-MM" — first month this rate applies to. */
+  from: string;
+  amount: number;
+}
+
 export interface SocietySettings {
   societyName: string;
   monthlyAmount: number;
@@ -123,4 +130,15 @@ export interface SocietySettings {
   referencePrefix: string;
   /** Monthly charge for every four-wheeler parked beyond the first one. */
   parkingFee: number;
+  /**
+   * Years owners may currently pay for. Admins control this list, but a year
+   * that already has payments on record can never be removed.
+   */
+  paymentYears: number[];
+  /**
+   * Effective-dated maintenance rates. A month is always billed at the rate that
+   * was in force in that month, so raising the amount today never re-prices
+   * older unpaid months.
+   */
+  rateHistory: RateEntry[];
 }

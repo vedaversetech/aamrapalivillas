@@ -11,6 +11,7 @@ import { Badge, Button, Card, Divider, EmptyState, Field, Input, Progress, Skele
 import { Dialog, DialogContent, DialogHeader, Sheet } from "@/components/ui/overlays";
 import { formatDate, inr, periodsLabel } from "@/lib/format";
 import { villaRollups } from "@/lib/domain";
+import { rateForMonth } from "@/lib/billing";
 import { ROLE_LABELS } from "@/lib/config";
 import type { Period } from "@/lib/types";
 import villasData from "@/data/villas.json";
@@ -38,8 +39,8 @@ function VillasAdmin() {
   const [parkingSaving, setParkingSaving] = useState(false);
 
   const rollups = useMemo(
-    () => villaRollups(payments, villas, settings.monthlyAmount),
-    [payments, settings.monthlyAmount],
+    () => villaRollups(payments, villas, settings.monthlyAmount, undefined, (period) => rateForMonth(settings, period)),
+    [payments, settings],
   );
 
   const filtered = useMemo(() => {

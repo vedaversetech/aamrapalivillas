@@ -14,6 +14,7 @@ import {
   verifyPassword,
 } from "@/lib/server/auth";
 import {
+  checkPaymentPeriods,
   createUserRecord,
   deleteDriveRecord,
   deletePaymentRecord,
@@ -41,6 +42,7 @@ import {
   updateProfileRecord,
   updateReportRecord,
   updateVillaRecord,
+  yearsWithPayments,
 } from "@/lib/server/store";
 import { passwordResetEmail, sendMail } from "@/lib/email";
 import type { Drive, Payment, Role, SocietySettings, User } from "@/lib/types";
@@ -277,6 +279,9 @@ const ACTIONS: Record<string, (payload: Payload) => Promise<unknown>> = {
     if (record.tid && (await tidExists(record.tid))) {
       throw new RpcError(409, "This transaction ID has already been recorded.", "duplicate_tid");
     }
+    const settings = await getSettings();
+    const periodProblem = checkPaymentPeriods(record.periods ?? [], settings.paymentYears ?? []);
+    if (periodProblem) throw new RpcError(400, periodProblem, "invalid_periods");
     const clash = await periodClash(record.villa, record.periods ?? []);
     if (clash) {
       throw new RpcError(
@@ -426,6 +431,19 @@ const ACTIONS: Record<string, (payload: Payload) => Promise<unknown>> = {
   "settings.save": async ({ patch }) => {
     const actor = await requireUser();
     requireRole(actor, "admin");
+    const nextYears = (patch as Partial<SocietySettings>)?.paymentYears;
+    if (nextYears) {
+      const current = await getSettings();
+      const locked = await yearsWithPayments();
+      const removed = (current.paymentYears ?? []).filter((year) => !nextYears.includes(year) && locked.has(year));
+      if (removed.length) {
+        throw new RpcError(
+          400,
+          `${removed.join(", ")} cannot be closed — payments are already recorded for that year.`,
+          "year_locked",
+        );
+      }
+    }
     const saved = await saveSettingsRecord(patch as Partial<SocietySettings>);
     await audit(actor, "settings.updated", "society");
     await bumpRevision();

@@ -93,7 +93,28 @@ Parking changes apply to future payments only; historical receipts are never rew
 
 ---
 
-## 5. Instant, live data
+## 5. Rates, arrears and payment years
+
+Three rules keep the money correct even when the society changes prices:
+
+1. **Effective-dated rates.** Every maintenance change is stored with the month it starts
+   (`rateHistory`, e.g. `2024-07 → ₹1,000`, `2025-01 → ₹1,200`, `2027-01 → ₹1,500`). A month is
+   always billed at the rate that was in force **in that month**, so an unpaid month from 2024
+   still costs ₹1,000 even after the amount is raised — nobody is back-charged, and the arrears
+   figure in the dashboard, the villas table and the pay screen all agree.
+2. **The rate only applies from the month you pick.** Admin → Settings → *Monthly maintenance (new
+   rate)* + *Rate applies from*. Saving appends a history entry; earlier pending months keep their
+   old price.
+3. **Payment years.** Admin → Settings → *Payment years* decides which years a villa may pay for.
+   The list starts at 2024 and always includes next year. A year that already has payments on
+   record is locked (🔒) and can never be closed — the check runs in the UI **and** on the server.
+   One payment covers **one year**: mixing, say, Dec 2026 with Jan 2027 is refused with a clear
+   message, so every receipt and reference stays unambiguous.
+
+Pricing each month separately also means the pay screen can show a mixed invoice correctly:
+Dec 2026 (₹1,200) + Jan 2027 (₹1,500) = ₹2,700, with a note explaining the rate change.
+
+## 6. Instant, live data
 
 Every write bumps a `revision` counter in the `meta` table. The browser keeps a long-poll open on `/api/live?since=N`; the moment the counter moves, the client re-fetches everything.
 
@@ -103,7 +124,7 @@ All lists show skeleton placeholders while fetching, and every submit button sho
 
 ---
 
-## 6. What each role can do
+## 7. What each role can do
 
 | | Owner | Co-ordinator | Manager | Admin |
 | --- | :-: | :-: | :-: | :-: |
@@ -119,7 +140,7 @@ Admin is also a villa owner (Villa 25) — there is no second account to maintai
 
 ---
 
-## 7. Architecture
+## 8. Architecture
 
 ```
 src/
@@ -134,6 +155,7 @@ src/
     api/cron/reminders            daily reminder job
     api/health                   deploy probe: mode · MySQL · Razorpay
   lib/
+    billing.ts                   effective-dated rates + parking maths
     server/db.ts                  MySQL pool + schema bootstrap
     server/schema.ts              table definitions (source of truth)
     server/store.ts               every query, in one place
@@ -158,7 +180,7 @@ Sessions are HttpOnly cookies (7-day sliding); passwords are scrypt hashes; the 
 
 ---
 
-## 8. Emails
+## 9. Emails
 
 `src/lib/email.ts` renders receipt-styled mail with the real logo:
 
@@ -178,7 +200,7 @@ Daily reminder on Hostinger: hPanel → **Advanced → Cron Jobs**
 
 ---
 
-## 9. Migrating the old spreadsheet
+## 10. Migrating the old spreadsheet
 
 `/admin/import` (admin only) is a three-step, idempotent import:
 
@@ -190,7 +212,7 @@ Notes from the real data: the ledger starts **July 2024**; the rate was ₹1,000
 
 ---
 
-## 10. Payment reference format
+## 11. Payment reference format
 
 | Paid for | Reference |
 | --- | --- |
@@ -203,7 +225,7 @@ Month letters are `J F M A M J J A S O N D`. The leading letter is the **Referen
 
 ---
 
-## 11. Deploying
+## 12. Deploying
 
 * **Hostinger (the live site):** [docs/HOSTINGER.md](docs/HOSTINGER.md) — Node.js app, MySQL, env vars, cron, SSL, logo/favicon checks.
 * **Vercel:** still works (the repo is already connected). `vercel.json` registers the daily cron; add the same environment variables and set `NEXT_PUBLIC_APP_URL`.
@@ -217,7 +239,7 @@ curl -s https://aamrapalivillas.org.in/api/health
 
 ---
 
-## 12. Known limits / next steps
+## 13. Known limits / next steps
 
 * Razorpay settles to the society's bank account on its own cycle — the portal records the payment, it does not move money.
 * Payment proof uploads (fallback path) are written to `public/uploads` on disk; back that folder up with the database.

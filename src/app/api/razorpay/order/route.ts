@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { activeSession, sessionToken } from "@/lib/server/auth";
 import { mysqlConfigured } from "@/lib/server/db";
-import { getUserById, getSettings, periodClash } from "@/lib/server/store";
+import { checkPaymentPeriods, getUserById, getSettings, periodClash } from "@/lib/server/store";
 import { createRazorpayOrder, razorpayConfigured, razorpayKeyId } from "@/lib/server/razorpay";
-import { billFor } from "@/lib/billing";
+import { billForPeriods } from "@/lib/billing";
 import { paymentCode } from "@/lib/format";
 import type { Period } from "@/lib/types";
 
@@ -46,6 +46,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Select at least one month." }, { status: 400 });
   }
 
+  const settings = await getSettings();
+  const periodProblem = checkPaymentPeriods(periods, settings.paymentYears ?? []);
+  if (periodProblem) {
+    return NextResponse.json({ ok: false, code: "invalid_periods", error: periodProblem }, { status: 400 });
+  }
+
   const clash = await periodClash(user.villa, periods);
   if (clash) {
     return NextResponse.json(
@@ -58,8 +64,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const settings = await getSettings();
-  const bill = billFor(settings, user.extraVehicles ?? 0, periods.length);
+  const bill = billForPeriods(settings, user.extraVehicles ?? 0, periods);
   const reference = paymentCode(user.villa, periods, settings.referencePrefix ?? "T");
 
   try {

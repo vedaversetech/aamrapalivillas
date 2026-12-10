@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_RATE_HISTORY, defaultPaymentYears } from "./config";
 
 export const emailSchema = z
   .string()
@@ -80,6 +81,21 @@ export const settingsSchema = z.object({
     .regex(/^[A-Za-z]{1,4}$/, "Use 1–4 letters, e.g. T")
     .default("T"),
   parkingFee: z.number().int().min(0, "Parking charge cannot be negative").max(20000).default(500),
+  paymentYears: z
+    .array(z.number().int().min(2020).max(2100))
+    .min(1, "Keep at least one year available")
+    .max(12, "Too many years selected")
+    .default(defaultPaymentYears()),
+  rateHistory: z
+    .array(
+      z.object({
+        from: z.string().regex(/^\d{4}-\d{2}$/, "Use a YYYY-MM month"),
+        amount: z.number().int().min(100).max(50000),
+      }),
+    )
+    .min(1, "Keep at least one rate on record")
+    .max(40, "Too many rate changes")
+    .default(DEFAULT_RATE_HISTORY),
 });
 
 export type FieldErrors = Record<string, string>;

@@ -585,7 +585,9 @@ export const demoBackend: Backend = {
   },
 
   async getSettings() {
-    return (await getDb()).settings;
+    const db = await getDb();
+    // Older local databases predate new settings keys — merge the defaults in.
+    return { ...DEFAULT_SETTINGS, ...db.settings };
   },
 
   async saveSettings(patch) {

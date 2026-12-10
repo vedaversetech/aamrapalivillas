@@ -471,6 +471,35 @@ export async function logAuditRecord(entry: Omit<AuditEntry, "id" | "at">) {
   ]);
 }
 
+/** Years that already have at least one non-rejected payment on record. */
+export async function yearsWithPayments(): Promise<Set<number>> {
+  const result = await rows<Row>("SELECT periods FROM payments WHERE status <> 'rejected'");
+  const years = new Set<number>();
+  for (const row of result) {
+    for (const period of parseJson<Period[]>(row.periods, [])) {
+      if (Number.isInteger(period?.year)) years.add(period.year);
+    }
+  }
+  return years;
+}
+
+/**
+ * A payment must cover exactly one year, and that year must be open for payment.
+ * Returns an error message, or null when the periods are fine.
+ */
+export function checkPaymentPeriods(periods: Period[], allowedYears: number[]): string | null {
+  if (!periods.length) return "Select at least one month.";
+  const years = new Set(periods.map((period) => period.year));
+  if (years.size > 1) {
+    return "One payment can cover a single year. Please pay each year separately.";
+  }
+  const [year] = [...years];
+  if (allowedYears.length && !allowedYears.includes(year)) {
+    return `Payment for ${year} is not open yet. Please contact the society office.`;
+  }
+  return null;
+}
+
 /** True when the villa already has a non-rejected payment covering any of these months. */
 export async function periodClash(villa: string, periods: Period[], ignoreId?: string) {
   if (!periods.length) return null;

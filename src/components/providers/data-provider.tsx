@@ -5,7 +5,8 @@ import { useAuth } from "./auth-provider";
 import type { PaymentInput } from "@/lib/backend";
 import { DEFAULT_SETTINGS, MYSQL_MODE, STAFF_ROLES } from "@/lib/config";
 import { currentPeriod, driveProgress, summarize, yearGrid } from "@/lib/domain";
-import type { AuditEntry, Drive, IssueReport, Payment, SocietySettings, User } from "@/lib/types";
+import { rateForMonth } from "@/lib/billing";
+import type { AuditEntry, Drive, IssueReport, Payment, Period, SocietySettings, User } from "@/lib/types";
 
 interface DataContextValue {
   loading: boolean;
@@ -140,14 +141,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       .sort((a, b) => b.paidOn.localeCompare(a.paidOn));
   }, [payments, user]);
 
+  const rateFor = useCallback((period: Period) => rateForMonth(settings, period), [settings]);
+
   const grid = useMemo(() => {
     const period = currentPeriod();
-    return yearGrid(myPayments, period.year, { monthlyAmount: settings.monthlyAmount, current: period });
-  }, [myPayments, settings.monthlyAmount]);
+    return yearGrid(myPayments, period.year, {
+      monthlyAmount: settings.monthlyAmount,
+      current: period,
+      rateFor,
+    });
+  }, [myPayments, settings.monthlyAmount, rateFor]);
 
   const summary = useMemo(
-    () => summarize(myPayments, { monthlyAmount: settings.monthlyAmount }),
-    [myPayments, settings.monthlyAmount],
+    () => summarize(myPayments, { monthlyAmount: settings.monthlyAmount, rateFor }),
+    [myPayments, settings.monthlyAmount, rateFor],
   );
 
   const pendingQueue = useMemo(

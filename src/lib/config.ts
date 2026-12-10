@@ -1,4 +1,4 @@
-import type { SocietySettings } from "./types";
+import type { RateEntry, SocietySettings } from "./types";
 
 export const SOCIETY = {
   /** Registered society name — shown on the login page, receipts and emails. */
@@ -15,6 +15,24 @@ export const SOCIETY = {
   supportEmail: "aamrapalivilla@gmail.com",
 };
 
+/** First year the society billed maintenance. */
+export const LEDGER_START_YEAR = 2024;
+
+/**
+ * Years a villa can pay for out of the box: everything since the ledger began,
+ * plus the coming year so next year's payments are already possible.
+ */
+export function defaultPaymentYears(today = new Date()) {
+  const last = today.getFullYear() + 1;
+  return Array.from({ length: Math.max(1, last - LEDGER_START_YEAR + 1) }, (_, i) => LEDGER_START_YEAR + i);
+}
+
+/** The rates the society actually charged, newest last. */
+export const DEFAULT_RATE_HISTORY: RateEntry[] = [
+  { from: "2024-07", amount: 1000 },
+  { from: "2025-01", amount: 1200 },
+];
+
 export const DEFAULT_SETTINGS: SocietySettings = {
   societyName: SOCIETY.name,
   monthlyAmount: 1200,
@@ -26,6 +44,8 @@ export const DEFAULT_SETTINGS: SocietySettings = {
   supportEmail: SOCIETY.supportEmail,
   referencePrefix: "T",
   parkingFee: 500,
+  paymentYears: defaultPaymentYears(),
+  rateHistory: DEFAULT_RATE_HISTORY,
 };
 
 /** Every villa may park one four-wheeler free; extra ones are billed monthly. */

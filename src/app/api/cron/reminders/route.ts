@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { mysqlConfigured } from "@/lib/server/db";
 import { getSettings, listPayments, listUsers } from "@/lib/server/store";
 import { paymentCode } from "@/lib/format";
+import { rateForMonth } from "@/lib/billing";
 import { reminderEmail, sendMail } from "@/lib/email";
 import { MONTHS_SHORT } from "@/lib/config";
 
@@ -62,7 +63,7 @@ export async function GET(request: Request) {
       villa: user.villa,
       months: [`${MONTHS_SHORT[month - 1]} ${year}`],
       reference: paymentCode(user.villa, [{ year, month }], settings.referencePrefix ?? "T"),
-      amount: settings.monthlyAmount + (user.extraVehicles ?? 0) * settings.parkingFee,
+      amount: rateForMonth(settings, { year, month }) + (user.extraVehicles ?? 0) * settings.parkingFee,
       dueWindowTo: settings.dueWindowTo,
       upiId: settings.upiId,
       portalUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",

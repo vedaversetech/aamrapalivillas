@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { settingsSchema } from "@/lib/validation";
+import { LEDGER_START_YEAR, defaultPaymentYears } from "@/lib/config";
 
 const base = {
   monthlyAmount: 1200,
@@ -27,5 +28,23 @@ describe("settingsSchema", () => {
   it("rejects an invalid support email", () => {
     const result = settingsSchema.safeParse({ ...base, supportEmail: "abc" });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("payment years", () => {
+  it("opens the ledger years plus the coming year by default", () => {
+    const years = defaultPaymentYears(new Date("2026-12-10T00:00:00Z"));
+    expect(years[0]).toBe(LEDGER_START_YEAR);
+    expect(years.at(-1)).toBe(2027);
+    expect(years).toContain(2026);
+  });
+
+  it("refuses an empty year list in settings", () => {
+    expect(settingsSchema.safeParse({ ...base, paymentYears: [] }).success).toBe(false);
+  });
+
+  it("accepts an explicit year list", () => {
+    const parsed = settingsSchema.safeParse({ ...base, paymentYears: [2024, 2025, 2026, 2027] });
+    expect(parsed.success).toBe(true);
   });
 });
