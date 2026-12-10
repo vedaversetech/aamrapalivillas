@@ -69,7 +69,7 @@ export function LocationMap({
       <div className="absolute inset-0">
         <div
           className="absolute left-1/2 top-1/2"
-          style={{ transform: `translate(${-offsetX}px, ${-offsetY}px)` }}
+          style={{ transform: `translate(${-offsetX}px, ${-offsetY}px)`, width: TILE * 3, height: TILE * 3 }}
         >
           {list.map((tile) => (
             // eslint-disable-next-line @next/next/no-img-element
@@ -81,7 +81,9 @@ export function LocationMap({
               width={TILE}
               height={TILE}
               draggable={false}
-              className="absolute select-none"
+              // `max-w-none` matters: the wrapper is a zero-origin point and the
+              // global img reset (max-width:100%) would collapse the tiles to 0px.
+              className="absolute max-w-none select-none"
               style={{ left: tile.left, top: tile.top }}
             />
           ))}
