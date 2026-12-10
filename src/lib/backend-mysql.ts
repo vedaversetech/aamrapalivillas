@@ -105,6 +105,10 @@ export const mysqlBackend: Backend = {
     return call<boolean>("users.setPassword", { id, password });
   },
 
+  listVillas() {
+    return call<{ villa: string; ownerName: string; extraVehicles: number; vehicles: string[] }[]>("villas.list");
+  },
+
   updateVilla(villa, patch) {
     return call<{ villa: string; ownerName: string; extraVehicles: number; vehicles: string[] }>("villas.update", {
       villa,

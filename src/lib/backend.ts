@@ -46,6 +46,8 @@ export interface Backend {
   updateProfile(id: string, patch: Pick<User, "email" | "mobiles">): Promise<User>;
   /** Admin only: sets a password on behalf of an owner (also ends their sessions). */
   setUserPassword(id: string, password: string): Promise<boolean>;
+  /** Live villa list with the names the office maintains (not the seed file). */
+  listVillas(): Promise<{ villa: string; ownerName: string; extraVehicles: number; vehicles: string[] }[]>;
   /** Parking: how many extra four-wheelers this villa keeps (0 = only the free one). */
   updateVilla(villa: string, patch: { ownerName?: string; extraVehicles?: number; vehicles?: string[] }): Promise<{
     villa: string;

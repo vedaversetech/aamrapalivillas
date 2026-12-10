@@ -39,6 +39,7 @@ import {
   type Firestore,
 } from "firebase/firestore";
 import { getDownloadURL, getStorage, ref as storageRef, uploadBytes, type FirebaseStorage } from "firebase/storage";
+import villasSeed from "@/data/villas.json";
 import { DEFAULT_SETTINGS, MAX_MOBILES } from "./config";
 import { AppError, ERRORS, type Backend, type PaymentInput } from "./backend";
 import { localSessionOverview } from "./session-info";
@@ -254,6 +255,17 @@ export const firebaseBackend: Backend = {
 
   async setUserPassword() {
     throw new AppError("unsupported", "Resetting someone else's password needs the live server.");
+  },
+
+  async listVillas() {
+    return Promise.resolve(
+      (villasSeed as { number: string; name: string }[]).map((villa) => ({
+        villa: villa.number,
+        ownerName: villa.name,
+        extraVehicles: 0,
+        vehicles: [] as string[],
+      })),
+    );
   },
 
   async updateVilla(villa, patch) {

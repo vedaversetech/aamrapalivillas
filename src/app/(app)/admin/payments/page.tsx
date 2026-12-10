@@ -34,7 +34,7 @@ import { saveBlob } from "@/lib/utils";
 import type { Payment } from "@/lib/types";
 import villasData from "@/data/villas.json";
 
-const villas = villasData as { number: string; name: string }[];
+const seedVillas = villasData as { number: string; name: string }[];
 
 export default function AdminPaymentsPage() {
   return (
@@ -46,7 +46,8 @@ export default function AdminPaymentsPage() {
 
 function PaymentsAdmin() {
   const { user } = useAuth();
-  const { payments, loading, pendingQueue, reviewPayment, editPayment, removePayment, addPayment, users, settings } = useData();
+  const { payments, loading, pendingQueue, reviewPayment, editPayment, removePayment, addPayment, users, settings, villas: dbVillas } = useData();
+  const villaNames = dbVillas.length ? dbVillas : seedVillas;
   const params = useSearchParams();
   const [tab, setTab] = useState<"all" | "queue">(params.get("tab") === "queue" ? "queue" : "all");
   const [search, setSearch] = useState("");
@@ -394,6 +395,7 @@ function PaymentsAdmin() {
       />
 
       <ManualEntryDialog
+        villas={villaNames}
         open={manualOpen}
         onOpenChange={setManualOpen}
         rate={settings.monthlyAmount}
@@ -555,6 +557,7 @@ function EditPaymentDialog({
 }
 
 function ManualEntryDialog({
+  villas,
   open,
   onOpenChange,
   rate,
@@ -562,6 +565,7 @@ function ManualEntryDialog({
   onDone,
   adminName,
 }: {
+  villas: { number: string; name: string }[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   rate: number;

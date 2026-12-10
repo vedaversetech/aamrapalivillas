@@ -24,15 +24,16 @@ import { rateForMonth } from "@/lib/billing";
 import villasData from "@/data/villas.json";
 import { MONTHS } from "@/lib/config";
 
-const villas = villasData as { number: string; name: string }[];
+const seedVillas = villasData as { number: string; name: string }[];
 
 export default function AdminOverviewPage() {
-  const { loading, payments, settings, pendingQueue, reports, users } = useData();
+  const { loading, payments, settings, pendingQueue, reports, users, villas: dbVillas } = useData();
+  const villas = dbVillas.length ? dbVillas : seedVillas;
   const period = currentPeriod();
 
   const rollups = useMemo(
     () => villaRollups(payments, villas, settings.monthlyAmount, undefined, (period) => rateForMonth(settings, period)),
-    [payments, settings],
+    [payments, settings, villas],
   );
 
   const stats = useMemo(() => {
@@ -53,7 +54,7 @@ export default function AdminOverviewPage() {
       paidVillas: new Set(thisMonthPayments.map((p) => p.villa)).size,
       verifiedCount: thisMonthPayments.length,
     };
-  }, [payments, rollups, period, settings.monthlyAmount]);
+  }, [payments, rollups, period, settings.monthlyAmount, villas.length]);
 
   const series = useMemo(() => lastMonthsSeries(payments), [payments]);
 

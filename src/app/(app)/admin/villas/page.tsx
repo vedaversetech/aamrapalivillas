@@ -17,7 +17,7 @@ import type { Period } from "@/lib/types";
 import villasData from "@/data/villas.json";
 import { cn } from "@/lib/utils";
 
-const villas = villasData as { number: string; name: string }[];
+const seedVillas = villasData as { number: string; name: string }[];
 
 export default function AdminVillasPage() {
   return (
@@ -28,7 +28,9 @@ export default function AdminVillasPage() {
 }
 
 function VillasAdmin() {
-  const { payments, users, settings, loading, updateUserRecord, updateVilla } = useData();
+  const { payments, users, villas: dbVillas, settings, loading, updateUserRecord, updateVilla } = useData();
+  // Names come from the database; the bundled seed file is only a first-paint fallback.
+  const villas = dbVillas.length ? dbVillas : seedVillas;
   const params = useSearchParams();
   const [search, setSearch] = useState("");
   const [activeVilla, setActiveVilla] = useState<string | null>(params.get("villa"));
@@ -40,7 +42,7 @@ function VillasAdmin() {
 
   const rollups = useMemo(
     () => villaRollups(payments, villas, settings.monthlyAmount, undefined, (period) => rateForMonth(settings, period)),
-    [payments, settings],
+    [payments, settings, villas],
   );
 
   const filtered = useMemo(() => {

@@ -16,6 +16,8 @@ interface DataContextValue {
   myPayments: Payment[];
   drives: Drive[];
   users: User[];
+  /** Database-backed villa list — the office edits these names. */
+  villas: { number: string; name: string; extraVehicles: number }[];
   reports: IssueReport[];
   settings: SocietySettings;
   audit: AuditEntry[];
@@ -50,6 +52,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [drives, setDrives] = useState<Drive[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [villas, setVillas] = useState<{ number: string; name: string; extraVehicles: number }[]>([]);
   const [reports, setReports] = useState<IssueReport[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [settings, setSettings] = useState<SocietySettings>(DEFAULT_SETTINGS);
@@ -61,6 +64,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setPayments([]);
       setDrives([]);
       setUsers([]);
+      setVillas([]);
       setReports([]);
       setAudit([]);
       setLoading(false);
@@ -83,12 +87,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           : reportsData.filter((report) => report.userId === user.id),
       );
       if (STAFF_ROLES.includes(user.role)) {
-        const [usersData, auditData] = await Promise.all([backend.listUsers(), backend.listAudit()]);
+        const [usersData, auditData, villasData] = await Promise.all([
+          backend.listUsers(),
+          backend.listAudit(),
+          backend.listVillas(),
+        ]);
         setUsers(usersData);
         setAudit(auditData);
+        setVillas(
+          villasData.map((villa) => ({
+            number: villa.villa,
+            name: villa.ownerName,
+            extraVehicles: villa.extraVehicles,
+          })),
+        );
       } else {
         setUsers([]);
         setAudit([]);
+        setVillas([]);
       }
     } finally {
       setLoading(false);
@@ -308,6 +324,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async (villa: string, patch: { ownerName?: string; extraVehicles?: number; vehicles?: string[] }) => {
       if (!backend) return;
       const saved = await backend.updateVilla(villa, patch);
+      setVillas((prev) =>
+        prev.map((row) => (row.number === villa ? { ...row, name: saved.ownerName, extraVehicles: saved.extraVehicles } : row)),
+      );
       setUsers((prev) =>
         prev.map((u) =>
           u.villa === villa
@@ -330,6 +349,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!backend) return;
       const saved = await backend.saveUser(record);
       setUsers((prev) => prev.map((u) => (u.id === saved.id ? saved : u)));
+      setVillas((prev) =>
+        prev.map((villa) => (villa.number === saved.villa ? { ...villa, name: saved.ownerName } : villa)),
+      );
       await logAudit("user.updated", record.villa, `role: ${record.role}`);
     },
     [backend, logAudit],
@@ -342,6 +364,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     myPayments,
     drives,
     users,
+    villas,
     reports,
     settings,
     audit,

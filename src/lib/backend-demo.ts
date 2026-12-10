@@ -395,6 +395,17 @@ export const demoBackend: Backend = {
     throw new AppError("unsupported", "Resetting someone else's password needs the live server.");
   },
 
+  async listVillas() {
+    return Promise.resolve(
+      (villas as { number: string; name: string }[]).map((villa) => ({
+        villa: villa.number,
+        ownerName: villa.name,
+        extraVehicles: 0,
+        vehicles: [] as string[],
+      })),
+    );
+  },
+
   async updateVilla(villa, patch) {
     await delay(220);
     const db = await getDb();
