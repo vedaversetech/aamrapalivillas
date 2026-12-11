@@ -5,6 +5,7 @@ import { getUserById, getSettings, insertPayment, logAuditRecord, periodClash, t
 import { fetchRazorpayPayment, verifyCheckoutSignature } from "@/lib/server/razorpay";
 import { gatewayCredentials } from "@/lib/server/gateway";
 import { paymentCode } from "@/lib/format";
+import { receiptSignature } from "@/lib/server/receipt-code";
 import { paymentReceiptEmail, sendMail } from "@/lib/email";
 import type { Period } from "@/lib/types";
 
@@ -107,6 +108,7 @@ export async function POST(request: Request) {
       reference,
       paymentId,
       receiptUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/receipt/${payment.id}`,
+      verifyUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/verify/${payment.id.replace(/-/g, "").slice(-10).toUpperCase()}?k=${receiptSignature(payment.id)}`,
     });
     await sendMail({ to: payment.email, ...mail });
   }

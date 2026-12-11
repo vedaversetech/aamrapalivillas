@@ -205,7 +205,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-dvh">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[268px] border-r border-[var(--border)] bg-[var(--surface)] lg:block">
+      <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-[268px] border-r border-[var(--border)] bg-[var(--surface)] lg:block">
         {sidebar}
       </aside>
 
@@ -222,8 +222,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <div className="lg:pl-[268px]">
-        <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--bg)_86%,transparent)] backdrop-blur-xl">
+      <div className="lg:pl-[268px] print:pl-0">
+        <header className="no-print sticky top-0 z-30 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--bg)_86%,transparent)] backdrop-blur-xl">
           <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
             <button
               className="grid size-10 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] lg:hidden"
@@ -299,7 +299,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-4 pb-28 pt-5 sm:px-5 lg:pb-12">{children}</main>
+        <main className="mx-auto max-w-6xl px-4 pb-28 pt-5 sm:px-5 lg:pb-12 print:max-w-none print:p-0">{children}</main>
       </div>
 
       <MobileNav isStaff={!!isStaff} pathname={pathname} />
@@ -362,7 +362,7 @@ function MobileNav({ isStaff, pathname }: { isStaff: boolean; pathname: string }
         { href: "/profile", label: "Profile", icon: CircleUserRound },
       ];
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[color-mix(in_srgb,var(--surface)_92%,transparent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
+    <nav className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[color-mix(in_srgb,var(--surface)_92%,transparent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
       <div className="mx-auto grid max-w-md grid-cols-5 items-end px-2 py-1.5">
         {items.map((item) => {
           const active = pathname === item.href;

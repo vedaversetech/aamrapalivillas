@@ -124,6 +124,8 @@ export function paymentReceiptEmail(opts: {
   reference: string;
   paymentId: string;
   receiptUrl: string;
+  /** Public check page printed in the receipt QR. */
+  verifyUrl?: string;
 }) {
   return {
     subject: `${opts.reference} · ₹${opts.amount.toLocaleString("en-IN")} received`,
@@ -137,7 +139,12 @@ export function paymentReceiptEmail(opts: {
          <tr><td style="padding:6px 0;color:#64766c">Payment ID</td><td style="text-align:right;font-family:ui-monospace,monospace">${opts.paymentId}</td></tr>
          <tr><td style="padding:6px 0;color:#64766c">Amount</td><td style="text-align:right;font-weight:700">₹${opts.amount.toLocaleString("en-IN")}</td></tr>
        </table>
-       <p><a href="${opts.receiptUrl}" style="display:inline-block;background:#0d7a4b;color:#fff;padding:11px 18px;border-radius:10px;text-decoration:none;font-weight:600">View receipt</a></p>`,
+       <p><a href="${opts.receiptUrl}" style="display:inline-block;background:#0d7a4b;color:#fff;padding:11px 18px;border-radius:10px;text-decoration:none;font-weight:600">View receipt</a></p>
+       ${
+         opts.verifyUrl
+           ? `<p style="font-size:12px;color:#64766c;margin-top:14px">Anyone can confirm this receipt is genuine: <a href="${opts.verifyUrl}" style="color:#0d7a4b">${opts.verifyUrl}</a></p>`
+           : ""
+       }`,
     ),
   };
 }

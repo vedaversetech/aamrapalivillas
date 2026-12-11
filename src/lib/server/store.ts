@@ -14,6 +14,7 @@ import type {
 } from "../types";
 import { DEFAULT_SETTINGS } from "../config";
 import { newId } from "./auth";
+import { receiptSignature } from "./receipt-code";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
@@ -201,6 +202,7 @@ export function mapPayment(row: Row): Payment {
     reviewedBy: row.reviewed_by ? String(row.reviewed_by) : undefined,
     reviewedAt: iso(row.reviewed_at),
     source: (row.source ?? "portal") as PaymentSource,
+    verifyCode: receiptSignature(String(row.id)),
     createdAt: iso(row.created_at) ?? new Date().toISOString(),
   };
 }
@@ -235,6 +237,16 @@ export async function listPayments() {
 
 export async function getPayment(id: string) {
   const row = await one<Row>("SELECT * FROM payments WHERE id = ?", [id]);
+  return row ? mapPayment(row) : null;
+}
+
+/** Receipts print a 10-character number; accept it in place of the full UUID. */
+export async function getPaymentByCode(code: string) {
+  if (!/^[A-Za-z0-9]{6,12}$/.test(code)) return null;
+  const row = await one<Row>(
+    "SELECT * FROM payments WHERE RIGHT(REPLACE(id, '-', ''), ?) = ? LIMIT 1",
+    [code.length, code],
+  );
   return row ? mapPayment(row) : null;
 }
 

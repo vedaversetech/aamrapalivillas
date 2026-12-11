@@ -238,6 +238,19 @@
 @media print {
   .no-print { display: none !important; }
   body { background: #fff; }
+  /* The voucher is the document: drop the paper shadow and page chrome. */
+  .receipt-print {
+    box-shadow: none !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+  .receipt-print [class*="shadow"] { box-shadow: none !important; }
+  .receipt-print > div { break-inside: avoid; page-break-inside: avoid; }
+  :root {
+    --receipt: #ffffff;
+    --bg: #ffffff;
+  }
+  @page { margin: 10mm; }
 }
 
 /* Real duo-tone logo: the light artwork on paper, the light-ink artwork on night paper. */

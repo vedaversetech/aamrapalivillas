@@ -51,6 +51,8 @@ export interface Payment {
   reviewedBy?: string;
   reviewedAt?: string;
   source: PaymentSource;
+  /** Server-side signature printed in the receipt QR (present in mysql mode). */
+  verifyCode?: string;
   createdAt: string;
 }
 
